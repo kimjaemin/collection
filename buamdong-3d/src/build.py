@@ -224,7 +224,8 @@ def hroof(m, cx, cy, z, an, L, W, rise, style="paljak", mi=0, ov=1.1, lift=.55, 
     if style != "matbae":
         for su in (-1, 1):
             for sv in (-1, 1): ridge((su*rl, 0) if style == "ujingak" else (su*(l-.42*w), sv*w*.58), (su*l*.985, sv*w*.985), 8, .13, .06)
-HM = [mGiwa, mWood, mDan, mPl, mPaper, mFort, mCap, mDark]
+mJeon = stone("전돌여장", (128, 124, 118), .34, .1, .012)
+HM = [mGiwa, mWood, mDan, mPl, mPaper, mFort, mCap, mDark, mJeon]
 def hanok(m, cx, cy, z, an, L, W, h=2.9, rise=None, style="paljak", bays=None, open_=False, base=.6, zmin=None):
     ca, sa = math.cos(an), math.sin(an); T = lambda u, v: (cx+u*ca-v*sa, cy+u*sa+v*ca); zmin = z-3 if zmin is None else zmin
     m.box(cx, cy, zmin, L+1.4, W+1.4, z+base-zmin, an, 5); z += base; bays = bays or max(2, round(L/2.6)); bw = max(1, round(W/2.6))
@@ -261,7 +262,24 @@ def merlons(m, cx, cy, z, L, W, an, sides=(-1, 1)):
 def gate(k, nm, L, W, h, aw, ah, pl, pw, bays):
     v = LM[k]; m = M(); z = min(zat(v["x"]+a, v["y"]+b) for a in (-4, 0, 4) for b in (-4, 0, 4))
     arch_block(m, v["x"], v["y"], z, L, W, h, v["ang"], [(0, aw, ah)]); merlons(m, v["x"], v["y"], z+h, L, W, v["ang"]); hanok(m, v["x"], v["y"], z+h, v["ang"], pl, pw, 2.9, 2.9, "ujingak", bays, True, .3, z+h-.1); m.obj(nm, HM, CL); return z
-gate("changuimun", "창의문(자하문)", 17, 9.2, 5.6, 3.9, 4.4, 9.6, 5.2, 3)
+# 창의문: 체성 높이 5.5 m, 폭 7.62 m, 홍예 바깥 3.75x3.87 m, 안 3.75x4.83 m, 총안 없는 전돌 여장, 좌우 등성계단과 협문, 잡상
+def changuimun():
+    v = LM["changuimun"]; m = M(); a = v["ang"]; ca, sa = math.cos(a), math.sin(a); k = 1 if ca > 0 else -1    # k: 도성 바깥(부암동) 쪽
+    T = lambda u, w: (v["x"]+u*ca-w*sa, v["y"]+u*sa+w*ca); L, W, h = 17, 7.62, 5.5; z = min(zat(v["x"]+p, v["y"]+q) for p in (-4, 0, 4) for q in (-4, 0, 4))
+    arch_block(m, *T(0, k*W/4), z, L, W/2, h, a, [(0, 3.87, 3.75)]); arch_block(m, *T(0, -k*W/4), z, L, W/2, h, a, [(0, 4.83, 3.75)]); t = z+h
+    def para(u, w, l, an): m.box(*T(u, w), t, l, .55, 1.3, a+an, 8); m.box(*T(u, w), t+1.3, l+.04, .8, .22, a+an, 0, taper=.16, c=(86, 86, 88))
+    for s in (-1, 1):
+        for i in range(6): para(-L/2+L*(i+.5)/6, s*(W/2-.3), L/6-.05, 0)
+        for w in (-1, 1): para(s*(L/2-.3), w*2.25, 2.4, math.pi/2)                    # 측면 여장, 가운데가 협문
+        for w in (-1, 1): m.box(*T(s*(L/2-.3), w*.98), t, .22, .22, 2.1, a, 1)
+        m.box(*T(s*(L/2-.3), 0), t+2.05, 1.0, 2.5, .2, a, 0, c=(84, 86, 90)); m.box(*T(s*(L/2-.3), 0), t+2.25, .5, 2.5, .2, a, 0, taper=.1, c=(84, 86, 90))
+        for i in range(16): u = s*(L/2+.35*(i+.5)); m.box(*T(u, -k*(W/2-1.6)), z-2, .36, 2.0, h+2-(i+1)*h/17, a, 5)   # 등성계단
+    hanok(m, v["x"], v["y"], t, a, 9.6, 4.9, 2.7, 2.7, "ujingak", 3, True, .3, t-.1)
+    for su in (-1, 1):                                                                       # 내림마루 잡상
+        for sv in (-1, 1):
+            for i in range(4): q = .62+.075*i; u, w = su*(9.6/2+1.1-3.55*(1-q)), sv*3.55*q; d = 1-q; m.box(*T(u, w), t+3.0+2.7*(.72*d+.28*d*d)-.55+.55*(abs(u)/5.9)**5*(.25+.75*q**3)+.25, .2, .2, .42, a, 7)
+    m.obj("창의문(자하문)", HM, CL)
+changuimun()
 zg = gate("hongjimun", "홍지문", 12, 8, 4.8, 3.6, 3.9, 8.6, 4.8, 3)
 # 오간대수문(26.72 x 6.8 m, 월단 5칸)
 v = LM["hongjimun"]; ca, sa = math.cos(v["ang"]), math.sin(v["ang"]); RV = np.concatenate(S["riv"]); d = RV-[v["x"], v["y"]]; near = d[np.argmin(np.hypot(*d.T))]; s = 1 if near@[ca, sa] > 0 else -1
@@ -287,7 +305,10 @@ comp("석파정", "seokpajeong", [(2, -13, 18.2, 4, 0, "matbae", 2.6),          
 comp("무계원", "mugyewon", [(-3, 6, 13, 5.5, 0, "paljak", 3), (7, -2, 10, 5, Q, "paljak", 2.9), (-6, -7, 9, 4.6, 0, "paljak", 2.8)], (14, 12))
 comp("석파랑(석파정 별당)", "seokparang", [(0, 0, 11, 5.5, 0, "paljak", 3), (-4, 8, 8, 4.5, Q, "matbae", 2.7)])
 v = LM["library"]; comp("청운문학도서관", "library", [(0, 0, min(v["L"], 22), min(v["W"], 9), 0, "paljak", 3.3)])
-v = LM["segeomjeong"]; m = M(); z = v["z"]+.6; hanok(m, v["x"], v["y"], z, v["ang"], 7.6, 3.2, 2.7, 1.9, "paljak", 3, True, .8, z-4); hanok(m, v["x"]-3.0*math.sin(v["ang"]), v["y"]+3.0*math.cos(v["ang"]), z+.05, v["ang"]+Q, 5, 3, 2.7, 1.8, "paljak", 2, True, .8, z-4); m.obj("세검정", HM, CL)
+v = LM["segeomjeong"]; m = M(); z = max(zat(v["x"]+5*math.cos(q), v["y"]+5*math.sin(q)) for q in range(7))+.3; a = v["ang"]; ca, sa = math.cos(a), math.sin(a)      # 丁자형 평면 팔작지붕, 화강암 암반 위
+hanok(m, v["x"], v["y"], z, a, 7.2, 3.0, 2.5, 1.9, "paljak", 3, True, .5, z-.2); hanok(m, v["x"]-2.9*sa, v["y"]+2.9*ca, z+.03, a+Q, 4.6, 2.8, 2.5, 1.8, "paljak", 2, True, .5, z-.2)
+for u, w, r in ((0, 1, 6.2), (-4, -1, 3.6), (4.2, 2.5, 3.8), (.5, 5, 4)): m.cyl(v["x"]+u*ca-w*sa, v["y"]+u*sa+w*ca, z-5, r*1.25, 5+.12*u/4, 9, 9, r*.86)
+m.obj("세검정", HM+[mat("암반", (178, 166, 148), .95)], CL)
 # 백석동천 별서터(주춧돌, 연못)
 v = LM["baeksasil"]; m = M()
 for i in range(4):
@@ -297,10 +318,12 @@ LMM = [mWhite, mGran, mGlass, mMetal, mWall, mRoof, mFound, mDark]
 def local(v):
     a = v["ang"]; ca, sa = math.cos(a), math.sin(a); return a, lambda u, w: (v["x"]+u*ca-w*sa, v["y"]+u*sa+w*ca)
 # 서울미술관
-v = LM["seoulmuseum"]; a, T = local(v); m = M(); z = min(zat(*T(u, w)) for u in (-20, 0, 20) for w in (-10, 0, 10)); m.box(*T(0, 0), z-3, 44, 22, 14, a, 0); m.box(*T(-6, 1), z+11, 26, 16, 4, a, 0); m.box(*T(0, 0), z+11, 44.4, 22.4, .35, a, 0)
+v = LM["seoulmuseum"]; a, T = local(v); m = M(); z = min(zat(*T(u, w)) for u in (-20, 0, 20) for w in (-10, 0, 10)); m.box(*T(0, 0), z-3, 50, 27, 15, a, 0); m.box(*T(0, 0), z+12, 50.4, 27.4, .35, a, 0)   # 지상 3층, 연면적 8,650㎡
+q_ = LM["seokpajeong"]; ex, ey = q_["x"]+31*math.cos(q_["ang"]), q_["y"]+31*math.sin(q_["ang"]); ze = zat(ex, ey); m.box(ex, ey, ze-3, 11, 16, 13.5, q_["ang"], 2)
+for f in range(4): m.box(ex, ey, ze+.2+f*3.4, 11.5, 16.5, .3, q_["ang"], 0)      # 신관 M2(통유리 3층, 위치 추정)
 for s in (-1, 1):
-    m.box(*T(4, s*11), z+.3, 26, .25, 3.6, a, 2)
-    for i in range(7): m.box(*T(-18+i*6, s*11), z+6, 1.1, .3, 3.8, a, 2)
+    m.box(*T(4, s*13.5), z+.3, 30, .25, 3.6, a, 2)
+    for i in range(7): m.box(*T(-18+i*6, s*13.5), z+6, 1.1, .3, 3.8, a, 2)
 m.obj("서울미술관", LMM, CL)
 # 환기미술관: 화강석 매스 + 반원통 볼트
 v = LM["whanki"]; a, T = local(v); m = M(); z = v["z"]+.8
@@ -406,7 +429,7 @@ cam("cam_01_전경", (760, -1230, 720), (-70, 20, 90), 34); cam("cam_02_수직",
 cam("cam_03_골짜기에서본인왕산", (430, 520, 330), (-40, -420, 120), 32); cam("cam_04_북한산방향", (330, -900, 330), (-60, 300, 70), 30)
 n_ = (-math.sin(g["ang"]), math.cos(g["ang"])); k = 1 if n_[1] > 0 else -1
 cam("cam_05_창의문", (g["x"]+n_[0]*k*38+10, g["y"]+n_[1]*k*38, g["z"]+13), (g["x"], g["y"], g["z"]+5), 30)
-cam("cam_06_석파정", (s_["x"]+75, s_["y"]+60, s_["z"]+48), (s_["x"]+8, s_["y"], s_["z"]+2), 38); cam("cam_07_환기미술관", (wk["x"]-52, wk["y"]-55, wk["z"]+40), (wk["x"], wk["y"], wk["z"]+4), 35)
+cam("cam_06_석파정", (s_["x"]+75, s_["y"]+60, s_["z"]+48), (s_["x"]+8, s_["y"], s_["z"]+2), 38); g_ = LM["segeomjeong"]; cam("cam_10_세검정", (g_["x"]-24, g_["y"]-20, g_["z"]+17), (g_["x"], g_["y"], g_["z"]+4), 38); cam("cam_07_환기미술관", (wk["x"]-52, wk["y"]-55, wk["z"]+40), (wk["x"], wk["y"], wk["z"]+4), 35)
 cam("cam_08_홍지문", (h_["x"]+45, h_["y"]+52, h_["z"]+26), (h_["x"]+4, h_["y"]+2, h_["z"]+4), 32)
 sc.camera = bpy.data.objects["cam_01_전경"]
 # 대기 원근(합성 대신 안개 박스)

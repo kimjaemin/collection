@@ -122,9 +122,11 @@ def near(x, y, cls=None):
     P = G.Point(x, y); q = min((r for r in drive if (cls is None or r[1] in cls)), key=lambda r: r[0].distance(P)); s = q[0].project(P)
     a, b = q[0].interpolate(max(0, s-4)), q[0].interpolate(min(q[0].length, s+4)); return q[0].distance(P), math.atan2(b.y-a.y, b.x-a.x), q[0].interpolate(s)
 d, an, p = near(LM["seoulmuseum"]["x"], LM["seoulmuseum"]["y"], ("primary",)); nrm = np.array([LM["seoulmuseum"]["x"]-p.x, LM["seoulmuseum"]["y"]-p.y]); nrm = np.array([-math.sin(an), math.cos(an)])*np.sign(-math.sin(an)*(LM["seokpajeong"]["x"]-p.x)+math.cos(an)*(LM["seokpajeong"]["y"]-p.y))
-LM["seoulmuseum"].update(x=p.x+nrm[0]*24, y=p.y+nrm[1]*24, ang=an, clear=26)
+LM["seoulmuseum"].update(x=p.x+nrm[0]*24, y=p.y+nrm[1]*24, ang=an, clear=29)
 # 세검정: 가장 가까운 하천변
-P = G.Point(LM["segeomjeong"]["x"], LM["segeomjeong"]["y"]); e = riv.boundary.interpolate(riv.boundary.project(P)); LM["segeomjeong"].update(x=e.x, y=e.y)
+# 주소 세검정로 244: 도로명주소는 20 m마다 번호가 2씩 늘므로 우체국(258번)에서 서남쪽으로 약 140 m
+po = G.Point(*ll(126.9613, 37.60136)); rd = unary_union([r[0] for r in roads if r[2] == "세검정로"]).intersection(po.buffer(145).boundary); P = min(rd.geoms if hasattr(rd, "geoms") else [rd], key=lambda q: q.x+q.y); print("세검정 추정", round(P.x), round(P.y))
+e = riv.boundary.interpolate(riv.boundary.project(P)); d_ = math.hypot(P.x-e.x, P.y-e.y); LM["segeomjeong"].update(x=e.x+(P.x-e.x)/d_*3.5, y=e.y+(P.y-e.y)/d_*3.5)      # 도로 쪽 물가 암반
 a_ = LM["seoulmuseum"]["ang"]; q = LM["seokpajeong"]      # 석파정 정면(-w)이 서울미술관을 향하도록
 LM["seokpajeong"]["ang"] = a_ if -math.sin(a_)*(LM["seoulmuseum"]["x"]-q["x"])+math.cos(a_)*(LM["seoulmuseum"]["y"]-q["y"]) < 0 else a_+math.pi
 for k in LM: LM[k].setdefault("ang", near(LM[k]["x"], LM[k]["y"])[1])
