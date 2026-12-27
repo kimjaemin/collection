@@ -75,12 +75,27 @@ def tile(n, pitch, rough=.65):
     w = t.m("ABSOLUTE", t.m("SINE", t.m("MULTIPLY", u.outputs[0], math.pi/pitch))); v = t.m("FRACT", t.m("DIVIDE", u.outputs[1], pitch*1.2)); h = t.m("ADD", w, t.m("MULTIPLY", v, .3))
     c = attr(t); t.set(t.b.inputs["Base Color"], t.mix(t.m("MULTIPLY_ADD", w, -.45, .5), c, t.mix(1., c, (.25, .25, .25, 1), "MULTIPLY"))); t.bump(h, .8, .12); return m
 mTile = tile("양식기와", .3); mGiwa = tile("한옥기와", .34)
-def stone(n, col, w, h, mort=.03):
-    m = mat(n, rough=.9); t = NT(m); b = t.n("ShaderNodeTexBrick", Color1=rgb(col), Color2=rgb([v*.8 for v in col]), Mortar=rgb([v*.45 for v in col]), Scale=1., Mortar_Size=mort, Mortar_Smooth=.4, Brick_Width=w, Row_Height=h, Vector=t.n("ShaderNodeUVMap", {"uv_map": "UV"}).outputs[0])
+def stone(n, col, w, h, mort=.03, var=.8, jn=.45):
+    m = mat(n, rough=.9); t = NT(m); b = t.n("ShaderNodeTexBrick", Color1=rgb(col), Color2=rgb([v*var for v in col]), Mortar=rgb([v*jn for v in col]), Scale=1., Mortar_Size=mort, Mortar_Smooth=.4, Brick_Width=w, Row_Height=h, Vector=t.n("ShaderNodeUVMap", {"uv_map": "UV"}).outputs[0])
     t.set(t.b.inputs["Base Color"], t.mix(t.m("MULTIPLY", t.noise(.8, 6.), .7), b.outputs[0], t.mix(1., b.outputs[0], rgb((165, 155, 140)), "MULTIPLY"))); t.bump(t.m("SUBTRACT", t.noise(3., 5.), b.outputs[1]), .7, .08); return m
 mFound = stone("축대석", (158, 150, 138), .7, .45); mFort = stone("성돌", (196, 186, 168), .75, .5); mCap = stone("여장", (206, 198, 184), .5, .28, .02)
 mWood = mat("단청기둥", (122, 48, 34), .6); mDan = mat("단청_녹", (52, 98, 84), .6); mPl = mat("회벽", (232, 226, 212), .9); mPaper = mat("창호지", (226, 212, 182), .9); mDeck = mat("고가콘크리트", (164, 162, 156), .8); mAsp = mat("아스팔트", (66, 67, 70), .9)
 mWhite = mat("백색콘크리트", (232, 230, 224), .55); mGran = stone("화강석판", (200, 194, 182), 1.2, .6, .012); mGlass = mat("유리", (40, 56, 66), .08); mMetal = mat("금속지붕", (120, 134, 136), .35, .7); mDark = mat("어두움", (20, 20, 22), .9)
+def lattice(n, col, bar, pu=.17, pv=.24):      # 창살(띠살) 창호
+    m = mat(n, rough=.85); t = NT(m); u = t.n("ShaderNodeSeparateXYZ", _0=t.n("ShaderNodeUVMap", {"uv_map": "UV"}).outputs[0]); f = lambda k, p, w: t.m("LESS_THAN", t.m("FRACT", t.m("DIVIDE", u.outputs[k], p)), w)
+    t.set(t.b.inputs["Base Color"], t.mix(t.m("MAXIMUM", f(0, pu, .26), t.m("MAXIMUM", f(1, pv, .16), f(0, pu*6, .12))), rgb(col), rgb(bar))); return m
+def ribs(n, col, pitch=.42, dep=.42):             # 세로 골 콘크리트
+    m = mat(n, rough=.85); t = NT(m); u = t.n("ShaderNodeSeparateXYZ", _0=t.n("ShaderNodeUVMap", {"uv_map": "UV"}).outputs[0]); w = t.m("LESS_THAN", t.m("FRACT", t.m("DIVIDE", u.outputs[0], pitch)), .38)
+    c = t.mix(t.m("MULTIPLY", t.noise(.5, 5.), .5), rgb(col), rgb([v*.86 for v in col])); t.set(t.b.inputs["Base Color"], t.mix(w, c, rgb([v*dep for v in col]))); t.bump(t.m("SUBTRACT", 1., w), .8, .1); return m
+def rubble(n, col, sc_=1.6, joint=.5):            # 막돌쌓기
+    m = mat(n, rough=.95); t = NT(m); P = t.n("ShaderNodeNewGeometry").outputs["Position"]; e = t.n("ShaderNodeTexVoronoi", {"feature": "DISTANCE_TO_EDGE"}, Vector=P, Scale=sc_).outputs["Distance"]; q = t.n("ShaderNodeSeparateColor", _0=t.n("ShaderNodeTexVoronoi", Vector=P, Scale=sc_).outputs["Color"]).outputs[0]
+    t.set(t.b.inputs["Base Color"], t.mix(t.m("LESS_THAN", e, .045), t.mix(q, rgb(col), rgb([v*.72 for v in col])), rgb([v*joint for v in col]))); t.bump(t.m("MINIMUM", e, .12), .9, .5); return m
+mPaper = lattice("창호지", (222, 206, 174), (118, 78, 48)); mPaperB = lattice("창호_검은살", (196, 186, 166), (34, 30, 28))
+mPine = mat("소나무목재", (168, 104, 54), .6); mPineD = mat("소나무목재_진", (138, 82, 42), .65); mOld = mat("고목재", (108, 66, 42), .7); mOldD = mat("고목재_진", (84, 52, 34), .75); mBlk = mat("검은목재", (36, 32, 30), .6)
+mBrG = stone("회갈전돌", (158, 146, 124), .3, .085, .012); mBrR = stone("붉은전돌", (168, 84, 60), .3, .1, .012); mRub = rubble("막돌_분홍", (188, 158, 132), 1.5); mRubW = rubble("막돌담", (196, 178, 150), 2.1, .85); mWSt = stone("백색석재", (218, 212, 200), .6, .3, .008, .96, .78); mPlain = mat("백색돌기둥", (206, 200, 188), .85)
+mRib = ribs("세로골_서울미술관", (190, 160, 114)); mFlute = ribs("세로골_M2", (226, 208, 178), .5, .7); mTeal = ribs("U글라스", (142, 176, 176), .3, .82); mTeal.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = .18
+mLead = stone("납판", (116, 126, 136), .9, 1.1, .012); mGranW = stone("화강석_환기", (220, 209, 186), 1.15, .58, .012, .95, .72); mGrass = mat("잔디", (118, 122, 62), 1); t = NT(mGrass); t.set(t.b.inputs["Base Color"], t.mix(t.noise(.6, 6.), rgb((92, 108, 52)), rgb((150, 138, 84))))
+mBlock = stone("시멘트블록", (184, 180, 168), .62, .31, .016); mRust = mat("붉은조각", (120, 34, 40), .5); mRock = mat("화강암반", rough=.95); t = NT(mRock); t.set(t.b.inputs["Base Color"], t.mix(t.noise(.55, 8.), rgb((150, 126, 100)), rgb((206, 188, 160)))); t.bump(t.noise(1.4, 8.), .6, .3)
 mWat = mat("물", (52, 66, 60), .06); t = NT(mWat); t.bump(t.noise(1.2, 4.), .25, .15)
 mLeaf = []
 for k, (a, b) in enumerate([((46, 70, 36), (66, 88, 46)), ((40, 64, 38), (58, 80, 44)), ((78, 104, 42), (112, 130, 52)), ((62, 92, 38), (90, 116, 46)), ((92, 108, 46), (124, 126, 56)), ((70, 98, 44), (142, 116, 54))]):
@@ -101,17 +116,34 @@ class M:
             q = [(a[0], a[1], z0), (b[0], b[1], z0), (b[0], b[1], z1), (a[0], a[1], z1)]; uv = [(u, v0), (u+w, v0), (u+w, v0+z1-z0), (u, v0+z1-z0)]
             if flip: q, uv = q[::-1], uv[::-1]
             s.face(q, mi, uv, **kw); u += w+29
-    def box(s, cx, cy, z0, l, w, h, an=0, mi=0, taper=0, **kw):
+    def box(s, cx, cy, z0, l, w, h, an=0, mi=0, taper=0, nb=False, **kw):
         ca, sa = math.cos(an), math.sin(an); P = lambda k: [(cx+u*ca-v*sa, cy+u*sa+v*ca) for u, v in ((-l/2+k, -w/2+k), (l/2-k, -w/2+k), (l/2-k, w/2-k), (-l/2+k, w/2-k))]
         a, b = P(0), P(taper)
         for i in range(4):
             j = (i+1) % 4; L = math.dist(a[i], a[j]); s.face([(*a[i], z0), (*a[j], z0), (*b[j], z0+h), (*b[i], z0+h)], mi, [(0, 0), (L, 0), (L, h), (0, h)], **kw)
-        s.face([(*p, z0+h) for p in b], mi, **kw); s.face([(*p, z0) for p in a[::-1]], mi, **kw)
+        s.face([(*p, z0+h) for p in b], mi, **kw); nb or s.face([(*p, z0) for p in a[::-1]], mi, **kw)
     def cyl(s, x, y, z0, r, h, mi=0, n=8, r2=None, **kw):
         r2 = r if r2 is None else r2; A = [(math.cos(2*math.pi*i/n), math.sin(2*math.pi*i/n)) for i in range(n)]
         for i in range(n):
             a, b = A[i], A[(i+1) % n]; s.face([(x+a[0]*r, y+a[1]*r, z0), (x+b[0]*r, y+b[1]*r, z0), (x+b[0]*r2, y+b[1]*r2, z0+h), (x+a[0]*r2, y+a[1]*r2, z0+h)], mi, [(i*.3, 0), (i*.3+.3, 0), (i*.3+.3, h), (i*.3, h)], **kw)
         if r2 > 0: s.face([(x+a[0]*r2, y+a[1]*r2, z0+h) for a in A], mi, **kw)
+    def prism(s, poly, z0, z1, mi=0, top=None, **kw):
+        """poly: 반시계 (x,y); z1: 높이 또는 꼭짓점별 높이"""
+        n = len(poly); z1 = z1 if hasattr(z1, "__len__") else [z1]*n; u = 0
+        for i in range(n):
+            j = (i+1) % n; a, b = poly[i], poly[j]; L = math.dist(a, b); s.face([(*a, z0), (*b, z0), (*b, z1[j]), (*a, z1[i])], mi, [(u, 0), (u+L, 0), (u+L, z1[j]-z0), (u, z1[i]-z0)], **kw); u += L
+        s.face([(*q, z) for q, z in zip(poly, z1)], mi if top is None else top, **kw)
+    def rock(s, x, y, z, rx, ry, rz, mi=0, an=0, seed=0, nu=22, nv=12):
+        r = np.random.default_rng(seed); W_ = r.normal(0, 1, (7, 3)); ph = r.uniform(0, 6.3, 7); ca, sa = math.cos(an), math.sin(an)
+        def P(i, j):
+            t, f = 2*math.pi*(i % nu)/nu, math.pi*(j/nv-.5); d = np.array([math.cos(f)*math.cos(t), math.cos(f)*math.sin(t), math.sin(f)]); k = 1+.055*np.sin(W_@d*2.4+ph).sum(); d = np.sign(d)*abs(d)**.8*k; return (x+d[0]*rx*ca-d[1]*ry*sa, y+d[0]*rx*sa+d[1]*ry*ca, z+d[2]*rz)
+        for i in range(nu):
+            for j in range(nv): s.face([P(i, j), P(i+1, j), P(i+1, j+1), P(i, j+1)], mi)
+    def disc(s, c, an, r, mi, half=False, r0=0, n=24):
+        """수직 원판(법선 방위각 an). r0>0이면 고리"""
+        ta = (-math.sin(an), math.cos(an)); m_ = n//2 if half else n; A = [math.pi*(1 if half else 2)*i/m_ for i in range(m_+1)]; P = lambda q, t: (c[0]+ta[0]*q*math.cos(t), c[1]+ta[1]*q*math.cos(t), c[2]+q*math.sin(t))
+        for a, b in zip(A, A[1:]): 
+            f = [P(r0, a), P(r, a), P(r, b), P(r0, b)] if r0 else [P(0, 0), P(r, a), P(r, b)]; s.face(f, mi, [(r*math.cos(q)+5, r*math.sin(q)+5) for q in (a, a, b, b)][:len(f)])
     def obj(s, name, mats, col, smooth=False):
         me = bpy.data.meshes.new(name); me.from_pydata(s.v, [], s.f); 
         for m in mats: me.materials.append(m)
@@ -144,8 +176,8 @@ for tri in w:
 m.obj("홍제천", [mWat], CT)
 
 # ---------------- 일반 건물 ----------------
-WC = dict(brick=(150, 82, 62), brick2=(122, 72, 58), beige=(198, 176, 142), white=(228, 225, 218), granite=(188, 184, 176), grey=(142, 142, 142), stucco=(214, 202, 178))
-RC = dict(green=(74, 122, 88), white=(206, 204, 198), grey=(148, 147, 143), terrace=(150, 104, 82), red_flat=(166, 88, 60), hip_red=(158, 80, 56), hip_dark=(70, 70, 74), gable_red=(172, 92, 62))
+WC = dict(brick=(150, 82, 62), brick2=(122, 72, 58), beige=(198, 176, 142), white=(228, 225, 218), granite=(188, 184, 176), grey=(142, 142, 142), stucco=(214, 202, 178), greybrick=(170, 164, 156), darkbrick=(98, 94, 92))
+RC = dict(green=(74, 122, 88), white=(206, 204, 198), grey=(148, 147, 143), terrace=(150, 104, 82), red_flat=(166, 88, 60), hip_red=(158, 80, 56), hip_dark=(70, 70, 74), gable_red=(172, 92, 62), mono=(150, 156, 160))
 def inset(p, d):
     p = np.array(p); n = len(p); o = []
     for i in range(n):
@@ -164,9 +196,13 @@ def pitched(m, cx, cy, z, an, L, W, rise, hip, mi, col, ov=.6):
     m.face([D, C, B, A], 1, c=(170, 165, 155))
 MATS = [mWall, mRoof, mTile, mFound, mMetal]
 def building(m, b, i):
-    p, z, h = b["poly"], b["z0"], b["h"]; j = rng.uniform(.9, 1.08); wc = tuple(min(250, v*j) for v in WC[b["wall"]]); rc = tuple(min(250, v*rng.uniform(.9, 1.1)) for v in RC[b["roof"]]); br = float(b["wall"] in ("brick", "brick2", "beige")); K = dict(c=wc, bid=i % 997+.5, brick=br)
+    p, z, h = b["poly"], b["z0"], b["h"]; j = rng.uniform(.9, 1.08); wc = tuple(min(250, v*j) for v in WC[b["wall"]]); rc = tuple(min(250, v*rng.uniform(.9, 1.1)) for v in RC[b["roof"]]); br = float(b["wall"] in ("brick", "brick2", "beige", "greybrick", "darkbrick")); K = dict(c=wc, bid=i % 997+.5, brick=br)
     m.strip(p, b["zmin"], z, 3, c=(158, 150, 138)); m.strip(p, z, z+h, 0, voff=0, **K)
     cx, cy, an, L, W = rect(p)
+    if b["roof"] == "mono":
+        ca, sa = math.cos(an), math.sin(an); dn = W*.24; hz = [z+h+(.5+((x-cx)*-sa+(y-cy)*ca)/W)*dn for x, y in p]; q = inset(p, -.18); n = len(p)
+        for a_ in range(n): e = (a_+1) % n; m.face([(*p[a_], z+h), (*p[e], z+h), (*p[e], hz[e]), (*p[a_], hz[a_])], 1, c=tuple(v*.96 for v in wc))
+        m.prism(q, min(hz)-.02, [v+.16 for v in hz], 4, c=rc); return
     if b["roof"] in ("hip_red", "hip_dark", "gable_red"):
         if b["roof"] == "gable_red": pitched(m, cx, cy, z+h, an, L, W, min(3.6, W*.26), False, 2, rc, .5)
         else: pitched(m, cx, cy, z+h, an, L, W, min(3.4, W*.34), True, 2, rc)
@@ -192,7 +228,7 @@ for real, col, nm in ((1, CB, "건물_윤곽데이터"), (0, CI, "건물_추정"
     m.obj(nm, MATS, col)
 
 # ---------------- 한옥/문루 ----------------
-def hroof(m, cx, cy, z, an, L, W, rise, style="paljak", mi=0, ov=1.1, lift=.55, nu=28, nv=16):
+def hroof(m, cx, cy, z, an, L, W, rise, style="paljak", mi=0, ov=1.1, lift=.55, nu=28, nv=16, gm=3):
     """style: paljak(팔작), ujingak(우진각), matbae(맞배)"""
     l, w = L/2+ov, W/2+ov; ca, sa = math.cos(an), math.sin(an); GIW = (84, 86, 90)
     def zf(u, v):
@@ -213,12 +249,12 @@ def hroof(m, cx, cy, z, an, L, W, rise, style="paljak", mi=0, ov=1.1, lift=.55, 
             a, b = [P(u0+(u1-u0)*q/nu, v0+(v1-v0)*q/nu) for q in (k, k+1)]; m.face([(a[0], a[1], a[2]-.22), (b[0], b[1], b[2]-.22), b, a], mi, c=(60, 62, 66))
     if style == "matbae":
         for q in (-1, 1):
-            e = [P(q*(L/2-.05), v_, -.25) for v_ in np.linspace(-W/2, W/2, 9)]; b_ = [(x, y, z-.1) for x, y, _ in (e[0], e[-1])]; f_ = [b_[0], b_[1]]+e[::-1]; m.face(f_ if q > 0 else f_[::-1], 3)
+            e = [P(q*(L/2-.05), v_, -.25) for v_ in np.linspace(-W/2, W/2, 9)]; b_ = [(x, y, z-.1) for x, y, _ in (e[0], e[-1])]; f_ = [b_[0], b_[1]]+e[::-1]; m.face(f_ if q > 0 else f_[::-1], gm, [(math.dist(e_[:2], b_[0][:2]), e_[2]-z+3) for e_ in (f_ if q > 0 else f_[::-1])])
     rl = l-(0 if style == "matbae" else .42*w if style == "paljak" else w)
     def ridge(p, q, n, r=.17, zadd=.12):
         for k in range(n):
             a = P(p[0]+(q[0]-p[0])*k/n, p[1]+(q[1]-p[1])*k/n, zadd); b = P(p[0]+(q[0]-p[0])*(k+1)/n, p[1]+(q[1]-p[1])*(k+1)/n, zadd); L_ = math.dist(a[:2], b[:2]) or 1; nx, ny = -(b[1]-a[1])/L_*r, (b[0]-a[0])/L_*r
-            for s in (1, -1): m.face([(a[0]+s*nx, a[1]+s*ny, a[2]-.25), (b[0]+s*nx, b[1]+s*ny, b[2]-.25), (b[0]+s*nx, b[1]+s*ny, b[2]+.2), (a[0]+s*nx, a[1]+s*ny, a[2]+.2)][::s], 3)
+            for s in (1, -1): m.face([(a[0]+s*nx, a[1]+s*ny, a[2]-.25), (b[0]+s*nx, b[1]+s*ny, b[2]-.25), (b[0]+s*nx, b[1]+s*ny, b[2]+.2), (a[0]+s*nx, a[1]+s*ny, a[2]+.2)][::s], mi, c=(92, 93, 95))
             m.face([(a[0]+nx, a[1]+ny, a[2]+.2), (a[0]-nx, a[1]-ny, a[2]+.2), (b[0]-nx, b[1]-ny, b[2]+.2), (b[0]+nx, b[1]+ny, b[2]+.2)], mi, c=(60, 62, 66))
     ridge((-rl, 0), (rl, 0), 10)
     if style != "matbae":
@@ -226,19 +262,19 @@ def hroof(m, cx, cy, z, an, L, W, rise, style="paljak", mi=0, ov=1.1, lift=.55, 
             for sv in (-1, 1): ridge((su*rl, 0) if style == "ujingak" else (su*(l-.42*w), sv*w*.58), (su*l*.985, sv*w*.985), 8, .13, .06)
 mJeon = stone("전돌여장", (128, 124, 118), .34, .1, .012)
 HM = [mGiwa, mWood, mDan, mPl, mPaper, mFort, mCap, mDark, mJeon]
-def hanok(m, cx, cy, z, an, L, W, h=2.9, rise=None, style="paljak", bays=None, open_=False, base=.6, zmin=None):
+def hanok(m, cx, cy, z, an, L, W, h=2.9, rise=None, style="paljak", bays=None, open_=False, base=.6, zmin=None, gm=3, wm=3, ww=.62, wz=None, bx=1.4, ov=1.1):
     ca, sa = math.cos(an), math.sin(an); T = lambda u, v: (cx+u*ca-v*sa, cy+u*sa+v*ca); zmin = z-3 if zmin is None else zmin
-    m.box(cx, cy, zmin, L+1.4, W+1.4, z+base-zmin, an, 5); z += base; bays = bays or max(2, round(L/2.6)); bw = max(1, round(W/2.6))
+    m.box(cx, cy, zmin, L+bx, W+bx, z+base-zmin, an, 5); z += base; bays = bays or max(2, round(L/2.6)); bw = max(1, round(W/2.6))
     cols = [(-L/2+L*i/bays, s*W/2) for i in range(bays+1) for s in (-1, 1)]+[(s*L/2, -W/2+W*i/bw) for i in range(1, bw) for s in (-1, 1)]
     for u, v in cols: m.cyl(*T(u, v), z, .17, h, 1, 8)
     m.box(cx, cy, z+h-.38, L+.35, W+.35, .4, an, 2)
     if not open_:
-        m.box(cx, cy, z, L-.12, W-.12, h-.3, an, 3)
+        m.box(cx, cy, z, L-.12, W-.12, h-.3, an, wm); wz = wz or (.45, h*.62)
         for i in range(bays):
-            for s in (-1, 1): u = -L/2+L*(i+.5)/bays; m.box(*T(u, s*(W/2-.03)), z+.45, L/bays*.62, .1, h*.62, an, 4 if (i+s) % 3 else 1)
+            for s in (-1, 1): u = -L/2+L*(i+.5)/bays; m.box(*T(u, s*(W/2-.03)), z+wz[0], L/bays*ww, .1, wz[1], an, 4)
     else:
         for s in (-1, 1): m.box(*T(0, s*W/2), z+.75, L, .1, .12, an, 1); m.box(*T(s*L/2, 0), z+.75, .12, W, .12, an, 1)
-    hroof(m, cx, cy, z+h, an, L, W, rise or W*.42, style)
+    hroof(m, cx, cy, z+h, an, L, W, rise or W*.42, style, gm=gm, ov=ov)
 def arch_block(m, cx, cy, z0, L, W, h, an, arches, mi=5):
     """arches: [(중심u, 폭, 높이)] 홍예 관통 석축"""
     ca, sa = math.cos(an), math.sin(an); P = lambda u, v, z: (cx+u*ca-v*sa, cy+u*sa+v*ca, z0+z); edges = [-L/2]; 
@@ -259,9 +295,15 @@ def merlons(m, cx, cy, z, L, W, an, sides=(-1, 1)):
     ca, sa = math.cos(an), math.sin(an); n = max(2, round(L/2.6))
     for s in sides:
         for i in range(n): u = -L/2+L*(i+.5)/n; v = s*(W/2-.35); m.box(cx+u*ca-v*sa, cy+u*sa+v*ca, z, L/n-.18, .7, 1.25, an, 6); m.box(cx+u*ca-v*sa, cy+u*sa+v*ca, z+1.25, L/n-.05, .95, .25, an, 6, taper=.15)
+def brickpara(m, v, t, L, W):      # 전돌 여장(측면 협문), 석루조
+    a = v["ang"]; ca, sa = math.cos(a), math.sin(a); T = lambda u, w: (v["x"]+u*ca-w*sa, v["y"]+u*sa+w*ca)
+    def pr(u, w, l, an): m.box(*T(u, w), t, l, .5, 1.15, a+an, 8); m.box(*T(u, w), t+1.15, l+.04, .75, .2, a+an, 0, taper=.16, c=(86, 86, 88))
+    for s in (-1, 1):
+        pr(0, s*(W/2-.28), L, 0); [m.box(*T(q*2.9, s*(W/2+.3)), t-1.25, .45, .9, .45, a, 6, taper=.08) for q in (-1, 1)]
+        for w in (-1, 1): pr(s*(L/2-.28), w*(W/4+.5), W/2-1, math.pi/2)
 def gate(k, nm, L, W, h, aw, ah, pl, pw, bays):
     v = LM[k]; m = M(); z = min(zat(v["x"]+a, v["y"]+b) for a in (-4, 0, 4) for b in (-4, 0, 4))
-    arch_block(m, v["x"], v["y"], z, L, W, h, v["ang"], [(0, aw, ah)]); merlons(m, v["x"], v["y"], z+h, L, W, v["ang"]); hanok(m, v["x"], v["y"], z+h, v["ang"], pl, pw, 2.9, 2.9, "ujingak", bays, True, .3, z+h-.1); m.obj(nm, HM, CL); return z
+    arch_block(m, v["x"], v["y"], z, L, W, h, v["ang"], [(0, aw, ah)]); brickpara(m, v, z+h, L, W); hanok(m, v["x"], v["y"], z+h, v["ang"], pl, pw, 2.9, 2.9, "ujingak", bays, True, .3, z+h-.1); m.obj(nm, HM, CL); return z
 # 창의문: 체성 높이 5.5 m, 폭 7.62 m, 홍예 바깥 3.75x3.87 m, 안 3.75x4.83 m, 총안 없는 전돌 여장, 좌우 등성계단과 협문, 잡상
 def changuimun():
     v = LM["changuimun"]; m = M(); a = v["ang"]; ca, sa = math.cos(a), math.sin(a); k = 1 if ca > 0 else -1    # k: 도성 바깥(부암동) 쪽
@@ -269,7 +311,7 @@ def changuimun():
     arch_block(m, *T(0, k*W/4), z, L, W/2, h, a, [(0, 3.87, 3.75)]); arch_block(m, *T(0, -k*W/4), z, L, W/2, h, a, [(0, 4.83, 3.75)]); t = z+h
     def para(u, w, l, an): m.box(*T(u, w), t, l, .55, 1.3, a+an, 8); m.box(*T(u, w), t+1.3, l+.04, .8, .22, a+an, 0, taper=.16, c=(86, 86, 88))
     for s in (-1, 1):
-        for i in range(6): para(-L/2+L*(i+.5)/6, s*(W/2-.3), L/6-.05, 0)
+        para(0, s*(W/2-.3), L, 0); [m.box(*T(q*2.9, s*(W/2+.3)), t-1.3, .5, .95, .5, a, 6, taper=.08) for q in (-1, 1)]
         for w in (-1, 1): para(s*(L/2-.3), w*2.25, 2.4, math.pi/2)                    # 측면 여장, 가운데가 협문
         for w in (-1, 1): m.box(*T(s*(L/2-.3), w*.98), t, .22, .22, 2.1, a, 1)
         m.box(*T(s*(L/2-.3), 0), t+2.05, 1.0, 2.5, .2, a, 0, c=(84, 86, 90)); m.box(*T(s*(L/2-.3), 0), t+2.25, .5, 2.5, .2, a, 0, taper=.1, c=(84, 86, 90))
@@ -298,17 +340,74 @@ def comp(nm, k, items, wall=None):
                 q = (i+.5)/n; uu, ww = a0+(a1-a0)*q, b0+(b1-b0)*q; x, y = v["x"]+uu*ca-ww*sa, v["y"]+uu*sa+ww*ca; an = a+math.atan2(b1-b0, a1-a0); z = zat(x, y); m.box(x, y, z-1.5, 3.05, .4, 3.1, an, 5); m.box(x, y, z+1.6, 3.05, .9, .3, an, 0, taper=.2, c=(80, 82, 86))
     m.obj(nm, HM, CL)
 Q = math.pi/2
-comp("석파정", "seokpajeong", [(2, -13, 18.2, 4, 0, "matbae", 2.6),                                             # 행랑채 정면 7칸
-    (5, -5, 14, 4, 0, "paljak", 2.8), (5, 5, 14, 4, 0, "paljak", 2.8), (0, 0, 7, 3.6, Q, "matbae", 2.6), (10, 0, 7, 3.6, Q, "matbae", 2.6),  # 안채 ㅁ자
-    (-11, 1, 12.5, 5.5, 0, "matbae", 3), (-14.6, -5, 7, 4.6, Q, "matbae", 2.9),                                  # 사랑채 ㄱ자
-    (-3, 14.5, 15, 4.8, 0, "paljak", 3)], (22, 19))                                                          # 별채 6칸 x 2칸
-comp("무계원", "mugyewon", [(-3, 6, 13, 5.5, 0, "paljak", 3), (7, -2, 10, 5, Q, "paljak", 2.9), (-6, -7, 9, 4.6, 0, "paljak", 2.8)], (14, 12))
-comp("석파랑(석파정 별당)", "seokparang", [(0, 0, 11, 5.5, 0, "paljak", 3), (-4, 8, 8, 4.5, Q, "matbae", 2.7)])
+# 사진 대조로 다시 만든 한옥들. 재질 번호: 0 기와 1 목재 2 부재 3 벽 4 창호 5 기단 6 돌 7 어두움 8 전돌여장 9 회갈전돌 10 막돌 11 백색석재 12 붉은전돌
+hmx = lambda wood, dark, paper=mPaper, rub=mRubW: [mGiwa, wood, dark, mPl, paper, mFort, mCap, mDark, mJeon, mBrG, rub, mWSt, mBrR, mPlain]
+EXTRA = []       # 손으로 배치한 나무 (x, y, z, 크기, 회전, 종류)
+def site(k): v = LM[k]; a = v["ang"]; ca, sa = math.cos(a), math.sin(a); return v, a, lambda u, w: (v["x"]+u*ca-w*sa, v["y"]+u*sa+w*ca), v.get("zp", v["z"])
+def rail(m, T, a, p, q, z, h=.75, mi=1, st=.55):
+    L = math.dist(p, q); an = a+math.atan2(q[1]-p[1], q[0]-p[0]); c = T((p[0]+q[0])/2, (p[1]+q[1])/2); [m.box(*c, z+k*h, L, .08, .08, an, mi) for k in (.12, .55, 1)]
+    for i in range(int(L/st)+1): f = min(1, i*st/L); m.box(*T(p[0]+(q[0]-p[0])*f, p[1]+(q[1]-p[1])*f), z, .07, .07, h, an, mi)
+def tilewall(m, T, a, p, q, h=1.8, mi=10, z=None, th=.42):
+    L = math.dist(p, q); n = max(1, round(L/2.6)); an = a+math.atan2(q[1]-p[1], q[0]-p[0])
+    for i in range(n): f = (i+.5)/n; c = T(p[0]+(q[0]-p[0])*f, p[1]+(q[1]-p[1])*f); zz = zat(*c) if z is None else z; m.box(*c, zz-1.5, L/n+.02, th, h+1.5, an, mi); m.box(*c, zz+h, L/n+.02, th+.5, .32, an, 0, taper=.2, c=(80, 82, 86))
+def steps(m, T, a, u, wd, w0, w1, z0, z1, mi=5):
+    n = max(2, round(abs(z1-z0)/.19)); d = (w1-w0)/n
+    for i in range(n): m.box(*T(u, w0+d*(i+.5)), min(z0, z1)-1, wd, abs(d)+.02, z0+(z1-z0)*(i+1)/n-min(z0, z1)+1, a, mi)
+# 석파정: 정면(-w) 7칸 행랑채(아래 장대석과 회색 전돌, 위 회벽과 작은 창), 왼쪽 팔작 사랑채, 뒤 높은 단의 별채
+v, a, T, z = site("seokpajeong"); m = M(); hk = lambda u, w, L, W, da, st, h, dz=0, **k: hanok(m, *T(u, w), z+dz, a+da, L, W, h, None, st, zmin=z+dz-2.5, **k)
+hk(3, -13, 19, 4, 0, "paljak", 2.7, bays=7, ww=.34, wz=(1.95, .55)); m.box(*T(4.3, -15.08), z-.5, 16, .22, 1.9, a, 11); m.box(*T(4.3, -15.06), z+1.4, 16, .18, 1.0, a, 9); m.box(*T(-5.1, -15.1), z+.6, 2.3, .16, 2.3, a, 1)
+hk(5, -4.5, 13, 4, 0, "paljak", 2.8); hk(5, 5, 14, 4, 0, "paljak", 2.8); hk(0, .5, 7, 3.6, Q, "matbae", 2.6); hk(10.5, .5, 7, 3.6, Q, "matbae", 2.6)
+hk(-13, -3, 13, 5.6, 0, "paljak", 3.1, bays=4, ww=.8); hk(-9.5, 2.5, 7.5, 4.4, Q, "paljak", 2.9)
+m.box(*T(-2, 11.2), z-1, 23, .5, 5.2, a, 9); tilewall(m, T, a, (-13.4, 11.2), (9.4, 11.2), .25, 9, z+4.2); hk(-2, 15, 15, 4.6, 0, "paljak", 2.9, 3.6, bays=6, ww=.72)
+for p_, q_ in (((22, -13), (22, 19)), ((22, 19.5), (-21, 19.5)), ((-21, 19.5), (-21, 4)), ((13, -13.5), (22, -13.5))): tilewall(m, T, a, p_, q_, 1.9)
+m.obj("석파정", hmx(mOld, mOldD), CL); PINE = (*T(-25, -9), zat(*T(-25, -9)))
+# 유수성중관풍루(계곡의 정자)와 너럭바위: 위치는 추정
+x, y = T(-30, 40); zz = zat(x, y)+.6; m = M(); m.box(x, y, zz-3, 4.6, 4.6, 3, a, 10)
+for i in (-1, 1):
+    for j in (-1, 1): m.box(x+i*1.35*math.cos(a)-j*1.35*math.sin(a), y+i*1.35*math.sin(a)+j*1.35*math.cos(a), zz, .22, .22, 2.6, a, 1)
+m.box(x, y, zz+2.3, 3.1, 3.1, .35, a, 2); m.box(x, y, zz+2.65, 4.9, 4.9, 1.0, a, 7, taper=1.6); m.box(x, y, zz+3.65, 1.7, 1.7, .7, a, 7, taper=.6); m.obj("석파정_관풍루", hmx(mOld, mOldD), CL)
+x, y = T(-46, 26); m = M(); m.rock(x, y, zat(x, y)+1.5, 9, 6, 6.5, 0, a, 3, 40, 22); m.rock(x+9*math.cos(a), y+9*math.sin(a), zat(x, y), 6, 5, 3.4, 0, a, 4, 30, 16); m.obj("석파정_너럭바위", [mRock], CL)
+# 무계원: 정면(+w) 사주문과 꽃담, 한 단 위 안마당, 안채(뒤)·행랑채(왼쪽)·돌기둥 위 누마루 사랑채(오른쪽)
+v, a, T, z0 = site("mugyewon"); z, zf = z0+.4, z0-1.9; m = M(); hk = lambda u, w, L, W, da, st, h, dz=0, **k: hanok(m, *T(u, w), z+dz, a+da, L, W, h, None, st, zmin=z+dz-2, **k)
+hk(1, -10.5, 18, 4.8, 0, "paljak", 2.7, ww=.8, bays=6); hk(-5, -9, 8, 4.4, Q, "paljak", 2.8, bays=3); hk(12.6, -3, 13, 4.6, Q, "paljak", 2.7, ww=.7, bays=5); rail(m, T, a, (-7.2, -4.4), (-2.8, -4.4), z+.6)
+for u0, u1 in ((-16, 1.6), (5.4, 16)): m.box(*T((u0+u1)/2, 6), zf-1, u1-u0, .7, z-zf+1.15, a, 10)
+steps(m, T, a, 3.5, 3.6, 8.6, 5.7, zf, z, 5)
+sw, fl = 4.6, z+.55; m.box(*T(-9, sw), zf-1, 13.4, 5.4, fl-zf+1, a, 11); hanok(m, *T(-9, sw), fl, a, 13, 5.8, 2.7, 2.7, "paljak", 4, zmin=fl-.25, base=.05, ww=.86, bx=.3, ov=1.35)
+for i in range(5): m.box(*T(-15.3+12.6*i/4, sw+3.35), zf-.5, .75, .75, fl-zf+.3, a, 13, taper=.12)
+m.box(*T(-9, sw+3.3), fl-.32, 12.6, 1.0, .28, a, 1); rail(m, T, a, (-15.2, sw+3.75), (-2.8, sw+3.75), fl, .8)
+for i in range(3): m.box(*T(-13.6+4.1*i, sw+2.75), zf+.9, 2.2, .12, 1.1, a, 7)
+for u0, u1 in ((-16, 7.6), (12.4, 16)): tilewall(m, T, a, (u0, 14), (u1, 14), 1.5, 9, zf, .5)
+for q in (-1, 1): m.box(*T(10+q*1.55, 14), zf-.5, .34, .34, 3.3, a, 1); m.box(*T(10+q*2.15, 14), zf-.5, .8, 1.2, 2.8, a, 9); m.box(*T(10+q*1.1, 13.4), zf+.15, .9, .1, 2.3, a+q*1.2, 2)
+m.box(*T(10, 14), zf+2.55, 3.9, .3, .3, a, 1); m.box(*T(10, 14.25), zf+2.15, 1.5, .08, .42, a, 3); hroof(m, *T(10, 14), zf+2.85, a, 4.0, 1.6, .95, "matbae", ov=.75, lift=.2, nu=16, nv=10)
+m.box(*T(6.6, 3), z-.5, 1.15, 1.15, 3.9, a, 9); m.box(*T(6.6, 3), z+3.4, 1.6, 1.6, .5, a, 0, taper=.4, c=(80, 82, 86))
+for p_, q_ in (((16.3, 14), (16.3, -14)), ((16.3, -14.4), (-16.3, -14.4)), ((-16.3, -14.4), (-16.3, 1))): tilewall(m, T, a, p_, q_, 1.7, 10)
+for u, w, r, k in ((1, -1.5, .85, 4), (-5.5, -1, .42, 5), (14.2, 8.6, .6, 0)): x, y = T(u, w); zz = zat(x, y); m.cyl(x, y, zz-.3, 1.5*r+.4, .6, 6, 14); EXTRA.append((x, y, zz, r, u, k))
+m.obj("무계원", hmx(mPine, mPineD), CL)
+# 석파랑: 길가 검은 목재 한옥 + 분홍빛 막돌 계단과 축대 위의 석파정 별당(ㄱ자, 벽돌 박공에 둥근창·반원창·네모창)
+v, a, T, z = site("seokparang"); zt = z+5.4; m = M(); F_ = a+Q
+m.box(*T(-3.2, -8.4), z-1.5, 24.5, .8, 7.7, a, 10); steps(m, T, a, 11.4, 2.6, 7, -9.5, z, zt, 5)
+for u in (9.75, 13.05): m.prism([T(u-.3, -9.6), T(u+.3, -9.6), T(u+.3, 7.4), T(u-.3, 7.4)], z-2, [zt+1.0, zt+1.0, z+.9, z+.9], 10)
+arch_block(m, *T(11.4, -11.2), zt, 4.4, .9, 3.3, a, [(0, 2.1, 2.6)], 10)
+hanok(m, *T(-4.6, -14.6), zt, a, 13, 4.2, 2.45, 1.75, "matbae", 4, zmin=zt-2, gm=9, ww=.8); hanok(m, *T(4.8, -13), zt, F_, 7.6, 5, 2.5, 2.0, "matbae", 2, zmin=zt-2, gm=9, wm=9, ww=.01, ov=.7)
+m.box(*T(4.8, -13), zt+.5, 5.46, 8.06, 2.5, a, 9); m.box(*T(4.8, -13), zt-.5, 5.6, 8.2, 1.05, a, 13); m.box(*T(-11.1, -14.6), zt+.5, .3, 4.45, 2.55, a, 9)
+wx = (*T(-11.3, -14.6), zt+2.1); m.disc(wx, a+math.pi, 1.02, 12, r0=.72); wx = (*T(-11.29, -14.6), zt+2.1); m.disc(wx, a+math.pi, .72, 4)
+wx = (*T(4.8, -8.93), zt+1.75); m.disc(wx, F_, 1.0, 11, True, .78); m.disc(wx, F_, .78, 4, True); m.box(*T(7.55, -13), zt+1.4, .12, 1.5, 1.2, a, 4)
+fl = z+1.5; hanok(m, *T(-5, 1.8), fl, a, 13, 5.6, 2.7, 2.4, "paljak", 4, zmin=fl-.2, base=.05, bx=.4, wm=1, ww=.86); m.box(*T(-5, 1.8), z-1, 11.6, 3.8, 2.4, a, 7)
+for i in range(5):
+    for s_ in (-1, 1): m.box(*T(-11.3+12.6*i/4, 1.8+s_*2.6), z-.6, .55, .55, 2.0, a, 13, taper=.06)
+hanok(m, *T(-14.6, -2), z+.4, F_, 9, 4.6, 2.7, 2.1, "paljak", 3, zmin=z-2, wm=9, ww=.5)
+arch_block(m, *T(4, 6.2), z, 3.4, 1.2, 2.7, a, [(0, 1.5, 2.1)], 9); hroof(m, *T(4, 6.2), z+2.75, a, 3.4, 1.2, .8, "matbae", ov=.5, lift=.2, nu=14, nv=8, gm=9)
+for u, w, r, k in ((6.8, 3, .5, 0), (1.9, -5, .5, 3), (-14, 7, .55, 1), (15.5, -14, .9, 0), (-13.5, -18, 1, 1), (1, -19, 1.05, 0)): x, y = T(u, w); EXTRA.append((x, y, zat(x, y), r, u, k))
+m.obj("석파랑(석파정 별당)", hmx(mBlk, mBlk, mPaperB, mRub), CL)
 v = LM["library"]; comp("청운문학도서관", "library", [(0, 0, min(v["L"], 22), min(v["W"], 9), 0, "paljak", 3.3)])
-v = LM["segeomjeong"]; m = M(); z = max(zat(v["x"]+5*math.cos(q), v["y"]+5*math.sin(q)) for q in range(7))+.3; a = v["ang"]; ca, sa = math.cos(a), math.sin(a)      # 丁자형 평면 팔작지붕, 화강암 암반 위
-hanok(m, v["x"], v["y"], z, a, 7.2, 3.0, 2.5, 1.9, "paljak", 3, True, .5, z-.2); hanok(m, v["x"]-2.9*sa, v["y"]+2.9*ca, z+.03, a+Q, 4.6, 2.8, 2.5, 1.8, "paljak", 2, True, .5, z-.2)
-for u, w, r in ((0, 1, 6.2), (-4, -1, 3.6), (4.2, 2.5, 3.8), (.5, 5, 4)): m.cyl(v["x"]+u*ca-w*sa, v["y"]+u*sa+w*ca, z-5, r*1.25, 5+.12*u/4, 9, 9, r*.86)
-m.obj("세검정", HM+[mat("암반", (178, 166, 148), .95)], CL)
+# 세검정: 큰 화강암 바위 위 흰 돌기둥, 개천(-w) 쪽으로 가운데 한 칸이 나온 丁자형 팔작지붕
+v, a, T, _ = site("segeomjeong"); m = M(); z = max(zat(*T(5*math.cos(q), 5*math.sin(q))) for q in range(7))+1.5
+hanok(m, *T(0, 1), z, a, 6.6, 2.8, 2.5, 1.7, "paljak", 3, True, .22, z, bx=.4); hanok(m, *T(0, -1.7), z+.02, a+Q, 4.4, 2.3, 2.5, 1.6, "paljak", 2, True, .22, z, bx=.4)
+for p_, q_ in (((-3.3, 2.4), (3.3, 2.4)), ((-3.3, -.4), (-3.3, 2.4)), ((3.3, -.4), (3.3, 2.4)), ((-3.3, -.4), (-1.15, -.4)), ((1.15, -.4), (3.3, -.4)), ((-1.15, -.4), (-1.15, -3.9)), ((1.15, -.4), (1.15, -3.9)), ((-1.15, -3.9), (1.15, -3.9))): rail(m, T, a, p_, q_, z+.22, .6, 2, .3)
+for u, w in ((-3.2, 2.3), (-1.1, 2.3), (1.1, 2.3), (3.2, 2.3), (-3.2, -.3), (3.2, -.3), (-1.1, -3.8), (1.1, -3.8), (-1.1, -.3), (1.1, -.3)): m.box(*T(u, w), z-2.6, .8, .8, 2.6, a, 13, taper=.17)
+m.obj("세검정", hmx(mWood, mDan), CL); m = M(); x, y = T(.6, -1.2); m.rock(x, y, z-3.7, 4.6, 4.0, 2.9, 0, a, 11, 44, 26)
+for u, w, rx, ry, rz, dz, q in ((-5, -6.5, 5, 3, 1.3, -5.4, 1), (6, -7.5, 7, 3.6, 1.5, -5.6, 2), (13, -6.5, 5, 3, 1.4, -5.3, 5), (-3.6, -3.4, 2.6, 2, 1.6, -4.4, 6)): x, y = T(u, w); m.rock(x, y, z+dz, rx, ry, rz, 0, a, q, 34, 18)
+m.obj("세검정_암반", [mRock], CL)
 # 백석동천 별서터(주춧돌, 연못)
 v = LM["baeksasil"]; m = M()
 for i in range(4):
@@ -317,27 +416,90 @@ m.cyl(v["x"], v["y"]-9, v["z"]-1.2, 7, 1.5, 0, 28); m.cyl(v["x"], v["y"]-9, v["z
 LMM = [mWhite, mGran, mGlass, mMetal, mWall, mRoof, mFound, mDark]
 def local(v):
     a = v["ang"]; ca, sa = math.cos(a), math.sin(a); return a, lambda u, w: (v["x"]+u*ca-w*sa, v["y"]+u*sa+w*ca)
-# 서울미술관
-v = LM["seoulmuseum"]; a, T = local(v); m = M(); z = min(zat(*T(u, w)) for u in (-20, 0, 20) for w in (-10, 0, 10)); m.box(*T(0, 0), z-3, 50, 27, 15, a, 0); m.box(*T(0, 0), z+12, 50.4, 27.4, .35, a, 0)   # 지상 3층, 연면적 8,650㎡
-q_ = LM["seokpajeong"]; ex, ey = q_["x"]+31*math.cos(q_["ang"]), q_["y"]+31*math.sin(q_["ang"]); ze = zat(ex, ey); m.box(ex, ey, ze-3, 11, 16, 13.5, q_["ang"], 2)
-for f in range(4): m.box(ex, ey, ze+.2+f*3.4, 11.5, 16.5, .3, q_["ang"], 0)      # 신관 M2(통유리 3층, 위치 추정)
-for s in (-1, 1):
-    m.box(*T(4, s*13.5), z+.3, 30, .25, 3.6, a, 2)
-    for i in range(7): m.box(*T(-18+i*6, s*13.5), z+6, 1.1, .3, 3.8, a, 2)
-m.obj("서울미술관", LMM, CL)
-# 환기미술관: 화강석 매스 + 반원통 볼트
-v = LM["whanki"]; a, T = local(v); m = M(); z = v["z"]+.8
-def vault(cu, cw, L, r, zz, da):
-    an = a+da; c0 = T(cu, cw); ca, sa = math.cos(an), math.sin(an); P = lambda u, w, q: (c0[0]+u*ca-w*sa, c0[1]+u*sa+w*ca, q); n = 16; A = [(-r*math.cos(math.pi*i/n), r*.8*math.sin(math.pi*i/n)) for i in range(n+1)]
-    for p, q in zip(A, A[1:]): m.face([P(-L/2, p[0], zz+p[1]), P(-L/2, q[0], zz+q[1]), P(L/2, q[0], zz+q[1]), P(L/2, p[0], zz+p[1])][::-1], 1)
-    for s in (-1, 1): m.face([P(s*L/2, w, zz+h) for w, h in (A if s < 0 else A[::-1])], 1); m.face([P(s*(L/2+.05), w*.6, zz+h*.6) for w, h in (A if s < 0 else A[::-1])], 2)
-m.box(*T(0, 5), z-5, 20, 14, 13.5, a, 1); m.box(*T(2, -9), z-5, 14, 11, 10.5, a+.12, 1); vault(0, 1.6, 20, 3.3, z+8.5, 0); vault(0, 8.4, 20, 3.3, z+8.5, 0); vault(2, -9, 14, 3.6, z+5.5, .12); m.box(*T(-15, -4), z-5, 8, 9, 9, a, 1); m.box(*T(2, -14.6), z, 4, .3, 3, a+.12, 2)
-for i in range(4): m.box(*T(-6+4*i, 12), z+3, 1.2, .3, 3, a, 2)
-m.obj("환기미술관", LMM, CL)
+# 서울미술관: 길(+w) 쪽 꺾인 세로골 외벽, 북쪽 끝 청록 유리면, 잔디 언덕과 단, 옥상 정원
+v, a, T, _ = site("seoulmuseum"); m = M(); z = min(zat(*T(u, 15)) for u in (-24, -8, 8, 24)); zt = z+14.2; RM = [mRib, mGrass, mTeal, mWhite, mat("현수막", (70, 98, 132), .7), mBlk, mRust, mGlass]
+BP = [(-26, -14), (26, -14), (26, -8), (9, 0), (4, -1), (-3, 6), (-8, 4), (-15, 11), (-26, 13)]; m.prism([T(*q) for q in BP], z-4, zt+.9, 0, 1); m.prism([T(*q) for q in [(-25.6, -13.6), (25.6, -13.6), (25.6, -8.4), (9, -.5), (4, -1.5), (-3, 5.5), (-8, 3.5), (-15, 10.5), (-25.6, 12.5)]], zt+.8, zt+.93, 1)
+fac = lambda u: float(np.interp(u, [-26, -15, -8, -3, 4, 9, 26], [13, 11, 4, 6, -1, 0, -8]))
+m.box(*T(-26.15, -.5), z-1, .35, 26.6, 15, a, 2)
+for f in range(1, 4): m.box(*T(-26.4, -.5), z+f*3.7, .15, 26.8, .22, a, 3)
+ns, nt_ = 26, 14
+def hill(i, j):
+    s_, t_ = i/ns, j/nt_; u = -9.5*(1-t_)+3*t_; u = u+(29-u)*s_; w = 12.6+(fac(u)-12.6)*t_; return (*T(u, w), z+2.3+(zt-3.3-z)*(t_*(1.35-.35*t_))+.5*math.sin(3*s_+2)*math.sin(math.pi*t_))
+for i in range(ns):
+    for j in range(nt_): m.face([hill(i+1, j), hill(i, j), hill(i, j+1), hill(i+1, j+1)], 1)
+for i, n_ in ((0, 0), (ns, 0)):
+    for j in range(nt_): p_, q_ = hill(i, j), hill(i, j+1); m.face([(p_[0], p_[1], z-3), (q_[0], q_[1], z-3), (q_[0], q_[1], q_[2]+.35), (p_[0], p_[1], p_[2]+.35)], 0, [(j*.9, 0), (j*.9+.9, 0), (j*.9+.9, 9), (j*.9, 9)])
+for i, (w, h) in enumerate(((13, 2.5), (14.1, 1.6), (15.2, .8))): m.box(*T(8, w), z-2.5, 36-i*1.5, 1.1, h+2.5, a, 0)
+for p_, q_ in zip(BP[5:], BP[6:]):         # 작은 사각창
+    L = math.dist(p_, q_); an = a+math.atan2(q_[1]-p_[1], q_[0]-p_[0])
+    for k in range(int(L/2.4)): f = (k+.6)/(L/2.4); m.box(*T(p_[0]+(q_[0]-p_[0])*f, p_[1]+(q_[1]-p_[1])*f), z+4+((k*37) % 5)*1.5, .75, .3, .75, an, 7)
+an = a+math.atan2(2, -11); m.box(*T(-21.3, 12.35), z+5.2, 5.4, .3, 5.6, an, 4)      # 현수막
+for i in range(len(BP)-1): rail(m, T, a, BP[i], BP[i+1], zt+.9, 1.0, 5, 1.4)
+x, y = T(-1, -3)                                                                       # 옥상 고리 조각
+for i in range(28):
+    for j in range(10): m.face([(x+(1.5+.42*math.cos(q))*math.cos(p)*math.cos(a)-.42*math.sin(q)*math.sin(a), y+(1.5+.42*math.cos(q))*math.cos(p)*math.sin(a)+.42*math.sin(q)*math.cos(a), zt+2.7+(1.5+.42*math.cos(q))*math.sin(p)) for p, q in ((2*math.pi*(i+c)/28, 2*math.pi*(j+d)/10) for c, d in ((0, 0), (1, 0), (1, 1), (0, 1)))], 6)
+m.obj("서울미술관", RM, CL)
+for i, j, r in ((13, 4, .3), (17, 7, .36), (21, 5, .33), (22, 9, .4), (12, 9, .33), (17, 11, .42), (24, 12, .42), (7, 6, .24)): x, y, zz = hill(i, j); EXTRA.append((x, y, zz-.1, r, i, j % 2))
+for u, w, r, k in ((-18, -4, .45, 1), (-10, -9, .4, 0), (8, -9, .5, 0), (17, -11, .45, 3), (-21, -10, .4, 4)): EXTRA.append((*T(u, w), zt+.9, r, u, k))
+if True:      # 간판(Blender 내장 글꼴의 한글 대체 글꼴 사용)
+    def sign(tx, p_, an_, size, mt):
+        cu = bpy.data.curves.new("간판_"+tx, "FONT"); cu.body = tx; cu.size = size; cu.extrude = .07; cu.align_x = "CENTER"; cu.materials.append(mt); o = bpy.data.objects.new("간판_"+tx, cu); o.location = p_; o.rotation_euler = (math.pi/2, 0, an_); CL.objects.link(o)
+    sign("서울미술관", (*T(5, 13.3), z+2.7), a+math.pi, 2.0, mWhite); sign("석파정", (*T(-21.2, 12.45), z+12.6), a+math.pi-math.atan2(2, 11), 1.0, mWhite); sign("서울미술관", (*T(-21.2, 12.45), z+11.4), a+math.pi-math.atan2(2, 11), 1.0, mWhite)
+# 신관 M2: 석파정 마당을 향한 3층, 크림색 세로골 벽과 유리·청록 층간띠, 옥상 유리 상자 (위치·크기 추정)
+v, a, T, zs = site("seokpajeong"); m = M(); zz = min(zat(*T(u, w)) for u in (27, 32, 37) for w in (-8, 0, 8))+.3; m.box(*T(32, 0), zz-4, 11, 20, 16, a, 1); m.box(*T(32.3, 0), zz-4, 11, 20.6, 16.3, a, 0)
+for w, wd in ((-9.2, 2.4), (-2.2, 2.0), (9.2, 2.4)): m.box(*T(26.3, w), zz-1, .9, wd, 13.3, a, 0)
+m.box(*T(26.55, 0), zz, .5, 17, 12, a, 1)
+for f in range(1, 4): m.box(*T(26.4, 0), zz+f*4-.75, .5, 18, .85, a, 2)
+for i in range(9): m.box(*T(26.28, -8+i*2), zz, .12, .1, 12, a, 4)
+m.box(*T(26.1, 3), zz+3.2, 1.8, 9, .25, a, 4); rail(m, T, a, (26.6, -10), (26.6, 10), zz+12.3, 1, 4, 1.5); m.box(*T(31, -5), zz+12.3, 3, 3.4, 2.6, a, 2); m.obj("서울미술관_신관M2", [mFlute, mGlass, mTeal, mWhite, mBlk], CL)
+# 환기미술관: 정면 +w. 납판 쌍둥이 볼트와 고창, 화강석 벽, 사선 계단 난간, 떠 있는 입구 상자와 탑, 오른쪽 옥외계단
+v, a, T, z = site("whanki"); m = M(); WM = [mGranW, mLead, mTeal, mGlass, mMetal, mWhite, mBlk]
+def bx(u0, u1, w0, w1, z0, z1, mi): m.box(*T((u0+u1)/2, (w0+w1)/2), z+z0, u1-u0, w1-w0, z1-z0, a, mi)
+bx(-8, 8, -7.6, 7.6, -3, 8.4, 0); bx(-8.05, 8.05, -7.5, 7.5, 8.4, 10.1, 1)
+for s_ in (-1, 1):
+    bx(-7, 7, s_*7.55-.08, s_*7.55+.08, 8.75, 9.8, 2); [bx(-7+2.33*i-.1, -7+2.33*i+.1, s_*7.6-.12, s_*7.6+.12, 8.7, 9.9, 1) for i in range(7)]; bx(-8.4, 8.4, min(s_*7, s_*8.5), max(s_*7, s_*8.5), 10.0, 10.22, 1)
+    r = 3.45; A = [(-r*math.cos(math.pi*i/20), r*.98*math.sin(math.pi*i/20)) for i in range(21)]; P = lambda u, w, h: (*T(u, s_*3.8+w), z+10.2+h)
+    for i, (p_, q_) in enumerate(zip(A, A[1:])): m.face([P(8.1, *p_), P(8.1, *q_), P(-8.1, *q_), P(-8.1, *p_)][::-1], 1, [(0, i*.54), (0, i*.54+.54), (16.2, i*.54+.54), (16.2, i*.54)])
+    for e_ in (-1, 1): f = [P(e_*8.1, *q) for q in (A if e_ > 0 else A[::-1])]; m.face(f, 1, [(q[0]+9, q[1]) for q in (A if e_ > 0 else A[::-1])])
+for e_ in (-1, 1): bx(e_*8.05-.1, e_*8.05+.1, -.45, .45, 3, 11.3, 2); bx(e_*7.2-.9, e_*7.2+.9, -.7, .7, 10.2, 11.7, 1)
+for i in range(5): bx(-5.8+2.6*i, -5.25+2.6*i, 7.55, 7.68, 6.3, 6.85, 1)
+def para(u0, u1, w0, w1, za, zb_): m.prism([T(u0, w0), T(u1, w0), T(u1, w1), T(u0, w1)], z-2, [z+za, z+zb_, z+zb_, z+za], 0)
+para(-6.5, 8.6, 7.6, 9.6, 6.9, 1.2); para(-6.5, 10, 9.6, 11.3, .9, 3.4)
+bx(-14, -6.6, 2.2, 10.2, 3.3, 8.6, 0); bx(-13.4, -7, 2.2, 9.2, -.3, 3.3, 2); [bx(-13.4+1.28*i-.05, -13.4+1.28*i+.05, 9.15, 9.3, 0, 3.3, 6) for i in range(6)]; bx(-14.05, -10.6, 8, 10.25, 7.0, 8.4, 2); bx(-14.3, -10.3, 7.7, 10.6, 8.6, 8.8, 1); bx(-14.06, -13.9, 4.2, 5, 4.6, 6.4, 2)
+bx(-14.6, -8, -5.5, 2.4, -2, 10.2, 0); bx(-14.8, -10.4, -4.6, .6, 10.2, 13, 0); bx(-15.4, -14.7, -3.6, -.4, 11.2, 12.4, 1); bx(-15, -10.2, -4.8, .8, 13, 13.2, 1)
+steps(m, T, a, -17, 3, 11, -8, z, z+5.5, 0); para(-15.4, -14.7, -8, 11.5, 1.1, 1.1); m.prism([T(-19.2, -8), T(-18.6, -8), T(-18.6, 11.5), T(-19.2, 11.5)], z-2, [z+6.6, z+6.6, z+1.1, z+1.1], 0)
+bx(11, 19, 5, 12.5, -2, 3.3, 0); bx(11.3, 18.7, 5.3, 12.2, 3.3, 6.4, 0); bx(10.9, 11.1, 5.8, 11.8, .2, 3, 3); bx(11.2, 11.35, 6.2, 11.4, 3.8, 6, 3); bx(11, 19, 5, 12.5, 6.4, 6.7, 1)          # 별관
+bx(11.5, 19, -7, 1, -2, 3.4, 5); bx(11.4, 11.55, -6, 0, .3, 2.8, 3); bx(11.1, 19.4, -7.4, 1.4, 3.4, 3.65, 1)                                                                                                      # 수향산방(달관)
+bx(-1, 20, 15.8, 16.2, -2, 1.7, 0); bx(-1, 20, 15.7, 16.3, 1.7, 1.85, 1); bx(19.8, 20.2, -8, 16, -2, 1.7, 0)
+for u, w, r in ((4.5, 13.6, .62), (-1.5, 14.2, .55), (9.2, 13.8, .4)): x, y = T(u, w); EXTRA.append((x, y, zat(x, y), r, u, 0 if u > 0 else 1))
+m.obj("환기미술관", WM, CL)
 # 클럽에스프레소(붉은 벽돌)
 v = LM["espresso"]; a, T = local(v); m = M(); m.box(*T(0, 0), v["z"]-2, 13, 9, 9.5, a, 4, c=(150, 74, 54), bid=3.5, brick=1.); pitched(m, v["x"], v["y"], v["z"]+7.5, a, 13, 9, 2.4, False, 5, (92, 74, 66)); m.obj("클럽에스프레소", LMM, CL)
 # 세검정교회 첨탑
 v = LM["gyobu1"]; m = M(); mR = mat("붉은십자가", (230, 40, 30), .5, 0, 1.2); m.box(v["x"], v["y"], v["z"]-2, 5, 5, 20, v["ang"], 0); m.box(v["x"], v["y"], v["z"]+18, 5, 5, 9, v["ang"], 1, taper=2.45); m.box(v["x"], v["y"], v["z"]+27, .3, .3, 3.2, v["ang"], 2); m.box(v["x"], v["y"], v["z"]+28.8, 1.8, .3, .3, v["ang"], 2); m.obj("세검정교회_첨탑", [mWhite, mMetal, mR], CL)
+
+# ---------------- 골목: 담장, 축대, 계단길, 전선 ----------------
+m = M(); rg = np.random.default_rng(3)
+for x0, y0, z0, x1, y1, z1, h, ty in S["alley"]:
+    ty = int(ty); L = math.hypot(x1-x0, y1-y0); an = math.atan2(y1-y0, x1-x0); c = ((x0+x1)/2, (y0+y1)/2); zz = (z0+z1)/2; m.box(*c, min(z0, z1)-1, L+.06, .34 if ty != 1 else .5, zz+h-min(z0, z1)+1, an, ty, nb=True)
+    if ty != 1: m.box(*c, zz+h, L+.08, .46, .12, an, 2 if ty == 0 and int(x0) % 2 else 3, nb=True)
+    elif h < 3.2: m.box(*c, zz+h, L+.04, .05, .9, an, 4)
+m.obj("골목_담장", [mBlock, mRub, mBrR, mWSt, mOldD], CS)
+m = M()
+for P in S["stairs"]:
+    for p_, q_ in zip(P, P[1:]):
+        L = math.dist(p_[:2], q_[:2]); an = math.atan2(q_[1]-p_[1], q_[0]-p_[0]); c = (p_[:2]+q_[:2])/2; n = max(1, round(L/.4))
+        for i in range(n): f = (i+.5)/n; w_ = p_+(q_-p_)*f; zz = max(p_[2]+(q_[2]-p_[2])*k/n for k in (i, i+1)); m.box(w_[0], w_[1], zz-.7, L/n+.02, 1.9, .78, an, 0, nb=True)
+        for o in (1,): m.box(c[0]-math.sin(an)*o, c[1]+math.cos(an)*o, max(p_[2], q_[2])+.85, L, .06, .06, an, 1); m.box(c[0]-math.sin(an)*o, c[1]+math.cos(an)*o, min(p_[2], q_[2]), .06, .06, .95+abs(p_[2]-q_[2]), an, 1)
+m.obj("골목_계단길", [mDeck, mBlk], CS)
+m = M(); P = np.array(S["poles"])
+for p_, q_ in zip(P, P[1:]):
+    d = math.dist(p_[:2], q_[:2])
+    if not 20 < d < 41: continue
+    for o, h in ((-.8, 8.2), (0, 8.25), (.8, 8.2), (.5, 7.4), (-.4, 6.6)):
+        C = [(p_[0]+(q_[0]-p_[0])*t-math.sin(p_[3])*o, p_[1]+(q_[1]-p_[1])*t+math.cos(p_[3])*o, p_[2]+(q_[2]-p_[2])*t+h-3.2*t*(1-t)) for t in np.linspace(0, 1, 7)]
+        for a_, b_ in zip(C, C[1:]): m.face([(a_[0], a_[1], a_[2]-.022), (b_[0], b_[1], b_[2]-.022), (b_[0], b_[1], b_[2]+.022), (a_[0], a_[1], a_[2]+.022)], 0)
+m.obj("전선", [mBlk], CS)
 
 # ---------------- 성곽 ----------------
 def citywall(nm, P, hh=5.2, wd=2.4, skip=()):
@@ -393,7 +555,14 @@ def scatter(nm, pts, scale, rot, kind, protos, col, vp=1.):
         iv = nn("GeometryNodeIsViewport"); sw = nn("GeometryNodeSwitch"); sw.input_type = "FLOAT"; lk(iv.outputs[0], sw.inputs[0]); sw.inputs[1].default_value = 1; sw.inputs[2].default_value = vp; rv = nn("FunctionNodeRandomValue"); cp = nn("FunctionNodeCompare"); cp.operation = "LESS_THAN"
         fo = next(o for o in rv.outputs if o.enabled); lk(fo, cp.inputs[0]); lk(sw.outputs[0], cp.inputs[1]); lk(cp.outputs[0], ip.inputs["Selection"])
     lk(ip.outputs[0], z.inputs[0]); md = ob.modifiers.new("GN", "NODES"); md.node_group = ng; return ob
-T_ = S["trees"]; scatter("수목", T_[:, :3], T_[:, 3], T_[:, 4], T_[:, 5], [tree(i) for i in range(6)], CV, .12)
+m = M(); rg = np.random.default_rng(5); x, y, z = PINE; m.cyl(x, y, z-.5, .42, 3.4, 1, 8, .28)      # 천세송: 낮게 퍼진 수관과 받침대
+for i in range(26):
+    a_, r_ = i*2.4, 7.6*math.sqrt((i+.5)/26); px, py, pz = x+r_*math.cos(a_), y+r_*math.sin(a_), z+4.3-.018*r_*r_+rg.uniform(-.25, .25)
+    for f in quads(rg, (px, py, pz), (1.7, 1.7, .5), 230, .2, 1.8): m.face(f, 0)
+    if i % 2: L_ = np.linspace(0, 1, 4); Q_ = [(x+(px-x)*k, y+(py-y)*k, z+2.7+(pz-.3-z-2.7)*k) for k in L_]; [m.face([(p[0], p[1], p[2]-.13), (q[0], q[1], q[2]-.13), (q[0], q[1], q[2]+.13), (p[0], p[1], p[2]+.13)], 1) for p, q in zip(Q_, Q_[1:])]
+    if i % 4 == 3: m.cyl(px, py, z-.6, .06, pz-z+.4, 2, 6)
+m.obj("석파정_천세송", [mLeaf[0], mPBark, mBlk], CL)
+T_ = np.r_[S["trees"], np.array(EXTRA, "f4")]; scatter("수목", T_[:, :3], T_[:, 3], T_[:, 4], T_[:, 5], [tree(i) for i in range(6)], CV, .12)
 def car(i):
     m = M(); c = [(235, 235, 235), (30, 30, 34), (150, 152, 156), (60, 80, 120), (150, 34, 30), (60, 130, 80)][i]; bus = i == 5; L, W, h = (10.5, 2.5, 2.6) if bus else (4.5, 1.85, .75); m.box(0, 0, .35, L, W, h, 0, 0)
     if bus: m.box(0, 0, 1.6, L+.04, W+.04, .9, 0, 1)
@@ -429,8 +598,15 @@ cam("cam_01_전경", (760, -1230, 720), (-70, 20, 90), 34); cam("cam_02_수직",
 cam("cam_03_골짜기에서본인왕산", (430, 520, 330), (-40, -420, 120), 32); cam("cam_04_북한산방향", (330, -900, 330), (-60, 300, 70), 30)
 n_ = (-math.sin(g["ang"]), math.cos(g["ang"])); k = 1 if n_[1] > 0 else -1
 cam("cam_05_창의문", (g["x"]+n_[0]*k*38+10, g["y"]+n_[1]*k*38, g["z"]+13), (g["x"], g["y"], g["z"]+5), 30)
-cam("cam_06_석파정", (s_["x"]+75, s_["y"]+60, s_["z"]+48), (s_["x"]+8, s_["y"], s_["z"]+2), 38); g_ = LM["segeomjeong"]; cam("cam_10_세검정", (g_["x"]-24, g_["y"]-20, g_["z"]+17), (g_["x"], g_["y"], g_["z"]+4), 38); cam("cam_07_환기미술관", (wk["x"]-52, wk["y"]-55, wk["z"]+40), (wk["x"], wk["y"], wk["z"]+4), 35)
-cam("cam_08_홍지문", (h_["x"]+45, h_["y"]+52, h_["z"]+26), (h_["x"]+4, h_["y"]+2, h_["z"]+4), 32)
+
+cam("cam_08_홍지문", (h_["x"]+34, h_["y"]+42, h_["z"]+13), (h_["x"]+6, h_["y"]+4, h_["z"]+3), 30)
+def lcam(n, k, p, t, lens, d=0):      # 랜드마크 좌표계(u,w,기준점 대비 z) 카메라
+    v = LM[k]; ca, sa = math.cos(v["ang"]), math.sin(v["ang"]); f = lambda q: (v["x"]+q[0]*ca-q[1]*sa, v["y"]+q[0]*sa+q[1]*ca, v.get("zp", v["z"])+q[2]); cam(n, f(p), f(t), lens)
+lcam("cam_06_석파정", "seokpajeong", (-6, -50, 17), (-2, 0, 2.5), 34); lcam("cam_07_환기미술관", "whanki", (-22, 38, 19), (-1, 0, 5), 30); lcam("cam_10_세검정", "segeomjeong", (-9, -14, 2.6), (.5, 0, 1.5), 22)
+lcam("cam_11_서울미술관", "seoulmuseum", (-20, 50, 6), (-3, 0, 3), 30); lcam("cam_12_서울미술관_M2", "seokpajeong", (3, -20, 7), (32, 3, 4), 30); lcam("cam_13_무계원", "mugyewon", (4, 31, 11), (0, 3, -.6), 24); lcam("cam_14_석파랑", "seokparang", (8, 34, 10), (-1, -5, 3), 32)
+def acam(n, x, y, an, back, eye=2.6, lens=24):      # 골목 보행 시점: 전신주 위치에서 도로 중심으로 옮겨 도로 방향을 봄
+    cx, cy = x+math.sin(an)*2.6, y-math.cos(an)*2.6; d = (math.cos(an), math.sin(an)); p = (cx-d[0]*back, cy-d[1]*back); q = (cx+d[0]*18, cy+d[1]*18); cam(n, (*p, zat(*p)+eye), (*q, zat(*q)+3), lens)
+acam("cam_15_골목", 29.91, -320.59, .9, 14); acam("cam_16_골목_비탈", -84.71, 691.5, 1.11, 5); cam("cam_17_주택가", (400, -60, 205), (150, -130, 108), 32)
 sc.camera = bpy.data.objects["cam_01_전경"]
 # 대기 원근(합성 대신 안개 박스)
 sc.render.engine = "CYCLES"; sc.cycles.samples = 96; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 5; sc.cycles.use_adaptive_sampling = True; sc.cycles.adaptive_threshold = .03; sc.render.resolution_x, sc.render.resolution_y = 1920, 1080

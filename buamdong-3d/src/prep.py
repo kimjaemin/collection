@@ -115,7 +115,7 @@ def mrr(g):
 for k, g in (("changuimun", gate), ("hongjimun", hj)):
     c, L, W, an = mrr(g); LM[k] = dict(x=c[0], y=c[1], L=L, W=W, ang=an, clear=11)
 lm("seoulmuseum", 126.96318, 37.59500, 0); lm("seokpajeong", 126.96245, 37.59478, 34); lm("whanki", 126.9661, 37.59412, 24)
-lm("mugyewon", 126.9636, 37.59189, 20); lm("seokparang", 126.95877, 37.59935, 14); lm("espresso", 126.96593, 37.59266, 9)
+lm("mugyewon", 126.9636, 37.59189, 20); lm("seokparang", 126.95877, 37.59935, 23); lm("espresso", 126.96593, 37.59266, 9)
 lm("baeksasil", 126.96641, 37.60015, 12); lm("gyobu1", 126.95914, 37.60001, 0); lm("yundongju", 126.96711, 37.59212, 0); lm("library", 126.96591, 37.59038, 0)
 lm("segeomjeong", 126.9606, 37.6012, 8)
 def near(x, y, cls=None):
@@ -134,6 +134,16 @@ for g, p in B:
     if name(p) == "윤동주문학관": LM["yundongju"]["poly"] = 1
     if name(p) == "청운문학도서관": c, L, W, a = mrr(g); LM["library"].update(x=c[0], y=c[1], L=L, W=W, ang=a, clear=max(L, W)/2+2)
 
+# 대지 고르기: 사진에서 확인한 마당/단 차이를 지형에 반영 (u0,u1,w0,w1,기준점 대비 높이)
+PADS = [("mugyewon", -16, 16, -15, 4, .4), ("mugyewon", -16, 16, 8, 14, -1.9), ("seokpajeong", -21, 21, -15, 8, 0), ("seokpajeong", -13, 9, 12, 19, 3.6),
+    ("whanki", -17, 20, -9, 17, 0), ("seokparang", -17, 15, -3, 9, 0), ("seokparang", -15, 14, -19, -10, 5.4)]
+Zp = Z.copy(); PADP = []
+for k, u0, u1, w0, w1, dz in PADS:
+    q = LM[k]; ca, sa = math.cos(q["ang"]), math.sin(q["ang"]); u, w = (gx-q["x"])*ca+(gy-q["y"])*sa, -(gx-q["x"])*sa+(gy-q["y"])*ca
+    d = np.hypot(np.maximum(np.maximum(u0-u, u-u1), 0), np.maximum(np.maximum(w0-w, w-w1), 0)); f = np.clip(1-d/3.6, 0, 1); f = f*(1-np.clip(cov*2, 0, 1)*(d > 0)); q.setdefault("zp", float(zat(q["x"], q["y"]))); Zp = Zp*(1-f)+(q["zp"]+dz)*f
+    PADP.append((k, G.Polygon([(q["x"]+a*ca-b*sa, q["y"]+a*sa+b*ca) for a, b in ((u0, w0), (u1, w0), (u1, w1), (u0, w1))])))
+Z = Zp
+
 # ---------- 건물 ----------
 sat = lambda a, x, y: grid(a, [x], [y])[0]
 def style(area, x, y, real):
@@ -143,9 +153,11 @@ def style(area, x, y, real):
     elif area < 170 and u < .22: roof = "hip_dark"
     elif u < .52: roof = "green"
     elif br > 1500 or u < .72: roof = "white"
-    elif u < .9: roof = "grey"
+    elif u < .84: roof = "grey"
+    elif area < 200 and u < .96: roof = "mono"          # 외쪽지붕 신축 단독주택(백석동길 사례)
     else: roof = "terrace"
-    wall = rng.choice(["brick", "brick2", "beige", "white", "granite", "grey", "stucco"], p=[.27, .13, .17, .15, .12, .08, .08])
+    wall = rng.choice(["brick", "brick2", "beige", "white", "granite", "grey", "stucco", "greybrick", "darkbrick"], p=[.25, .12, .14, .13, .10, .06, .07, .08, .05])
+    if roof == "mono": wall = rng.choice(["greybrick", "white", "darkbrick"], p=[.6, .25, .15])
     return roof, wall
 bl = []; occ = np.maximum(np.maximum(bigroad, water1), raster([g.buffer(1) for g in opens]))
 occ = occ.copy()
@@ -165,12 +177,13 @@ for g, p in B:
         if h: h = float(h)
         else:
             if not fl: fl = 1 if a < 45 else int(rng.choice([2, 3], p=[.6, .4])) if a < 110 else int(rng.choice([2, 3, 4], p=[.3, .45, .25])) if a < 260 else int(rng.choice([3, 4, 5], p=[.3, .4, .3]))
+            if a < 260 and bnd.contains(c): fl = min(fl, 3) if rng.random() < .85 else fl      # 사진 속 부암동 주택은 대부분 2~3층
             h = fl*3.1
         roof, wall = style(a, c.x, c.y, 1)
         if name(p) == "윤동주문학관": roof, wall, h = "white", "white", 4.2
         if fl and fl > 7: roof, wall = "grey", "white"
         rr = q.minimum_rotated_rectangle
-        if roof in ("hip_red", "hip_dark", "gable_red") and a/rr.area < .8: roof = "green" if roof[0] == "h" else "red_flat"
+        if roof in ("hip_red", "hip_dark", "gable_red", "mono") and a/rr.area < .8: roof = "green" if roof[0] in "hm" else "red_flat"
         bl.append(dict(poly=[tuple(t[:2]) for t in q.exterior.coords[:-1]], h=h, roof=roof, wall=wall, real=1, name=name(p), inb=bnd.contains(c)))
 nreal = len(bl)
 occ = np.maximum(occ, raster([G.Polygon(b["poly"]).buffer(1.6) for b in bl]))
@@ -191,8 +204,8 @@ for i, j in cand[:140000]:
     c = [(x+u*ca-v*sa, y+u*sa+v*ca) for u, v in ((-l/2, -w/2), (l/2, -w/2), (l/2, w/2), (-l/2, w/2))]
     if rng.random() < .22:   # L자형 평면
         t = rng.uniform(.35, .5); c = [(x+u*ca-v*sa, y+u*sa+v*ca) for u, v in ((-l/2, -w/2), (l/2, -w/2), (l/2, w/2-w*t), (l*.1, w/2-w*t), (l*.1, w/2), (-l/2, w/2))]
-    roof, wall = style(w*l, x, y, 0); fl = int(rng.choice([2, 3, 4], p=[.45, .4, .15]))
-    if len(c) > 4 and roof[:3] in ("hip", "gab"): roof = "green"
+    roof, wall = style(w*l, x, y, 0); fl = int(rng.choice([2, 3, 4], p=[.6, .36, .04] if bnd.contains(P) else [.45, .4, .15]))
+    if len(c) > 4 and roof[:3] in ("hip", "gab", "mon"): roof = "green"
     bl.append(dict(poly=c, h=fl*3.1, roof=roof, wall=wall, real=0, name="", inb=bnd.contains(P)))
 for b in bl:
     c = np.array(b["poly"]); z = zat(np.r_[c[:,0], c[:,0].mean()], np.r_[c[:,1], c[:,1].mean()]); b["z0"] = float(.55*z.max()+.45*z.mean()); b["zmin"] = float(z.min()-1.5)
@@ -206,9 +219,11 @@ block = nd.binary_dilation((occ > 0) & (rockp == 0), iterations=2) | (road1 > 0)
 rk = rock1[ii, jj]; v = ndv1[ii, jj]
 p = np.clip((v-.45)/.2, 0, 1)*(1-np.clip(rk*1.25, 0, .97)); ub = urban1[ii, jj]; p = np.where(ub, np.maximum(p, .30+.4*np.clip(v-.25, 0, 1)), p)
 free_ = np.ones(len(tx), bool)      # 한옥 마당은 비우고 담장 밖은 나무 허용
-for k_, (l_, w_) in dict(seokpajeong=(23.5, 20.5), mugyewon=(15.5, 13.5)).items():
+for k_, (l_, w_) in dict(seokpajeong=(23.5, 20.5), mugyewon=(16.5, 15), whanki=(21, 18), seokparang=(18, 20)).items():
     q = LM[k_]; a_ = q["ang"]; dx, dy = tx-q["x"], ty-q["y"]; inn = (np.abs(dx*math.cos(a_)+dy*math.sin(a_)) < l_) & (np.abs(-dx*math.sin(a_)+dy*math.cos(a_)) < w_); near_ = np.hypot(dx, dy) < q["clear"]+2
     block[ii[near_ & ~inn], jj[near_ & ~inn]] = 0; p = np.where(near_ & ~inn, .7, p); free_ &= ~inn
+q = LM["seokpajeong"]; dx, dy = tx-q["x"], ty-q["y"]; u_, w_ = dx*math.cos(q["ang"])+dy*math.sin(q["ang"]), -dx*math.sin(q["ang"])+dy*math.cos(q["ang"]); free_ &= ~((u_ > 22) & (u_ < 41) & (abs(w_) < 14))      # 신관 M2 자리
+q = LM["mugyewon"]; dx, dy = tx-q["x"], ty-q["y"]; u_, w_ = dx*math.cos(q["ang"])+dy*math.sin(q["ang"]), -dx*math.sin(q["ang"])+dy*math.cos(q["ang"]); free_ &= ~((abs(u_) < 19) & (w_ > 0) & (w_ < 36))      # 무계원 앞길
 p *= free_; keep = (rng.random(len(tx)) < p) & ~block[ii, jj]
 tx, ty = tx[keep], ty[keep]; tz = zat(tx, ty); cl = nd.map_coordinates(noise(120, 2, 9), [(ty+H)/step, (tx+H)/step], order=1)
 pine = rng.random(len(tx)) < np.clip(.25+.35*cl+rk[keep]*.9+(tz-150)/500, .05, .85)
@@ -238,6 +253,7 @@ d = ImageDraw.Draw(im); f = lambda c: [((x+H)*k, (H-y)*k) for x, y, *_ in c]
 def poly(g, col):
     for q in polys(g): d.polygon(f(q.exterior.coords), fill=col)
 for g in pitch: poly(g, (176, 142, 104))
+for k_, g in PADP: poly(g, dict(mugyewon=(192, 172, 142), seokpajeong=(198, 180, 150), whanki=(150, 142, 128), seokparang=(112, 110, 106))[k_])
 for g, p in inf:
     if p.get("class") == "parking": poly(g, (92, 92, 92))
 for g in brook: poly(g, (74, 84, 74))
@@ -283,7 +299,31 @@ polesL = []
 for q, c, _ in roads:
     if c == "residential":
         for s in np.arange(10, q.length, 38):
-            a, b = q.interpolate(s), q.interpolate(s+1); an = math.atan2(b.y-a.y, b.x-a.x); x, y = a.x-math.sin(an)*2.8, a.y+math.cos(an)*2.8; polesL.append((x, y, float(zat(x, y)), an))
+            a, b = q.interpolate(s), q.interpolate(s+1); an = math.atan2(b.y-a.y, b.x-a.x); x, y = a.x-math.sin(an)*2.8, a.y+math.cos(an)*2.8; any(math.hypot(x-v["x"], y-v["y"]) < v["clear"]+9 for v in LM.values() if v["clear"]) or polesL.append((x, y, float(zat(x, y)), an))
+# 골목 담장·축대: 주택가 도로 양옆, 건물·교차로는 비움. 종류 0 시멘트블록 1 막돌축대 2 벽돌 3 화강석
+AW = []; HEDGE = []; nearb = bnd.buffer(120); bldT = shapely.STRtree([G.Polygon(b["poly"]) for b in bl]); bldG = bldT.geometries; dT = shapely.STRtree([r[0] for r in drive])
+lmk = [G.Point(v["x"], v["y"]).buffer(v["clear"]) for v in LM.values() if v["clear"]]
+for q, c, _ in roads:
+    if c not in ("residential", "service", "unclassified", "living_street") or q.length < 12: continue
+    for sd in (-1, 1):
+        s = rng.uniform(1, 5)
+        while s < q.length-4:
+            run = rng.uniform(7, 17); ty, hh = int(rng.choice(4, p=[.38, .27, .23, .12])), rng.uniform(1.5, 2.3); on = rng.random() < .8; e = min(s+run, q.length-1); n = max(1, round((e-s)/2.4))
+            for i in range(n):
+                P = []
+                for t in (s+(e-s)*i/n, s+(e-s)*(i+1)/n):
+                    a, b = q.interpolate(max(0, t-1)), q.interpolate(min(q.length, t+1)); L_ = math.hypot(b.x-a.x, b.y-a.y) or 1; o = sd*(WD[c]/2+.55); m_ = q.interpolate(t); nx, ny = -(b.y-a.y)/L_, (b.x-a.x)/L_; P.append((m_.x+nx*o, m_.y+ny*o, nx*sd, ny*sd))
+                ln = G.LineString([p_[:2] for p_ in P]); mx, my = ln.centroid.x, ln.centroid.y
+                if not on or abs(mx) > H-12 or abs(my) > H-12 or ln.length > 4 or not urban1[int(my+H), int(mx+H)] or not nearb.contains(G.Point(mx, my)): continue
+                if any(ln.distance(drive[k][0]) < WD[drive[k][1]]/2+.3 for k in dT.query(ln.buffer(8)) if drive[k][0] is not q) or q.distance(ln) < WD[c]/2+.2: continue
+                if len(bldT.query(ln.buffer(.3), predicate="intersects")) or any(z_.intersects(ln) for z_ in lmk): continue
+                z0, z1 = zat([P[0][0], P[1][0]], [P[0][1], P[1][1]]); up = max(0., float(zat(mx+P[0][2]*3, my+P[0][3]*3))-min(z0, z1)); AW.append((P[0][0], P[0][1], z0, P[1][0], P[1][1], z1, min(max(hh, up+.9), 4.8), ty))
+                if rng.random() < .4: HEDGE.append((mx+P[0][2]*1.1, my+P[0][3]*1.1, float(min(z0, z1))+up*.7, rng.uniform(.26, .42), rng.uniform(0, 6.28), int(rng.integers(2, 6))))
+            s = e+(rng.uniform(2.4, 4) if rng.random() < .5 else .1)
+stairs = []
+for q, c, _ in roads:
+    if c == "steps" and q.length > 3: d_ = dens(q, .8); stairs.append(np.c_[d_, nd.gaussian_filter1d(zat(d_[:,0], d_[:,1]), 1.5, mode="nearest")])
+print("담장 조각", len(AW), "생울타리", len(HEDGE), "계단길", len(stairs)); trees = np.r_[trees, np.array(HEDGE)]
 bc = dens(bnd.exterior, 6); 
 wsurf = []
 for q in polys(riv.intersection(BOX)): wsurf.append(q)
@@ -294,6 +334,6 @@ wp = np.array(wp).reshape(-1, 3, 2); low = nd.minimum_filter(Z, 5); lowS = nd.ga
 wz = nd.map_coordinates(lowS, [(wp[..., 1]+H)/step, (wp[..., 0]+H)/step], order=1)+1.0
 for v in LM.values(): v["z"] = float(zat(v["x"], v["y"]))
 zf = fr["dem"][::-1]
-pickle.dump(dict(H=H, N=N, Z=Z.astype("f4"), rock=rockN.astype("f4"), LM=LM, bld=bl, trees=trees.astype("f4"), walls=W, decks=DK, cars=cars, poles=polesL,
+pickle.dump(dict(H=H, N=N, Z=Z.astype("f4"), rock=rockN.astype("f4"), LM=LM, bld=bl, trees=trees.astype("f4"), walls=W, decks=DK, cars=cars, poles=polesL, alley=np.array(AW), stairs=stairs,
     boundary=np.c_[bc, zat(bc[:,0], bc[:,1])], water=np.concatenate([wp, wz[..., None]], -1), far=zf.astype("f4"), riv=[np.array(q.exterior.coords) for q in wsurf]), open(f"{O}/scene.pkl", "wb"))
 print({k: (round(v["x"]), round(v["y"]), round(v["z"])) for k, v in LM.items()}, "walls", [len(w) for w in W], "decks", len(DK), "cars", len(cars), "poles", len(polesL))
